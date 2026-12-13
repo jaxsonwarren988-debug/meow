@@ -17,6 +17,7 @@ import { saveBootWallpaperHint } from "@/lib/local-media";
 import { getWallpaper } from "@/lib/wallpapers";
 import { Icon } from "./icons";
 import { WallpaperStage } from "./wallpaper-stage";
+import { CuteCursorLayer } from "./cute-cursor-layer";
 
 type StatePatch = Partial<GalaxyState> | ((state: GalaxyState) => GalaxyState);
 
@@ -110,11 +111,15 @@ function mergeState(base: GalaxyState, incoming: Partial<GalaxyState>): GalaxySt
     "customApps",
     "savedStations",
     "installedStoreApps",
+    "savedStoreApps",
+    "savedGitHubRepos",
     "savedLiveUrls",
     "weatherCities",
   ] as const) {
     if (!Array.isArray(next[key])) Object.assign(next, { [key]: base[key] });
   }
+  next.savedStoreApps = [...new Set(next.savedStoreApps.filter((id): id is string => typeof id === "string" && /^[\w-]{1,100}$/.test(id)))].slice(0, 300);
+  next.savedGitHubRepos = [...new Set(next.savedGitHubRepos.filter((repo): repo is string => typeof repo === "string" && /^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repo)))].slice(0, 200);
   if (!next.customAppNames || typeof next.customAppNames !== "object" || Array.isArray(next.customAppNames)) {
     next.customAppNames = base.customAppNames || {};
   }
@@ -147,6 +152,7 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persistRef = useRef<(explicitState?: GalaxyState, force?: boolean) => Promise<void>>(async () => {});
+  const storagePersistenceRequested = useRef(false);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -203,6 +209,12 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     persistRef.current = persist;
   }, [persist]);
+
+  useEffect(() => {
+    if (!hydrated || storagePersistenceRequested.current || !navigator.storage?.persist) return;
+    storagePersistenceRequested.current = true;
+    void navigator.storage.persist().catch(() => false);
+  }, [hydrated]);
 
   const saveNow = useCallback(async () => {
     const stamped: GalaxyState = { ...stateRef.current, savedAt: Date.now() };
@@ -423,6 +435,7 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
 
     root.dataset.theme = state.theme;
     root.dataset.scheme = state.appearance.colorScheme || "dark";
+    root.dataset.cursorPack = state.appearance.cursorPack || "system";
     root.dataset.density = state.appearance.density;
     root.dataset.motion = turbo || !state.appearance.animations ? "reduced" : "full";
     root.dataset.blur = noBlur ? "off" : "on";
@@ -580,6 +593,7 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
           Boolean(plugins?.pauseOnAnyWindow && winActivity.hasOpen)
         }
       />
+      <CuteCursorLayer pack={state.appearance.cursorPack || "system"} reducedMotion={!state.appearance.animations || Boolean(plugins?.turboMode)} />
       <div id="main-content" tabIndex={-1}>{children}</div>
       <div className={`galaxy-toast ${toast ? "show" : ""}`} role="status" aria-live="polite">
         <Icon name="check" size={16} />

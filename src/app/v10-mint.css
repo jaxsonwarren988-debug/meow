@@ -194,7 +194,7 @@ body{background-color:#070a14;background-image:var(--boot-wp, none);background-s
   content-visibility:auto;contain-intrinsic-size:auto 160px;
 }
 .store-card:hover{border-color:var(--line-strong);transform:translateY(-2px)}
-.store-card.is-installed{border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.store-card.is-in-menu{border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
 .store-card-top{display:flex;align-items:center;gap:11px}
 .store-icon-wrap{
   width:44px;height:44px;border-radius:12px;border:1px solid;

@@ -577,7 +577,7 @@ export const DEFAULT_PLUGINS: PluginPreferences = {
   bootSound: false,
   showBootSplash: true,
   showBootLogs: true,
-  autoBootDesktop: true,
+  autoBootDesktop: false,
   bootSpeed: "normal",
   lockStyle: "lumen",
   idleLockMinutes: 3,

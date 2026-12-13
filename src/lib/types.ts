@@ -73,6 +73,8 @@ export interface GalaxyState {
   recentBackgrounds: string[];
   customApps: CustomApp[];
   installedStoreApps: string[];
+  savedStoreApps: string[];
+  savedGitHubRepos: string[];
   customAppNames: Record<string, AppOverride>;
   savedLiveUrls: SavedLiveUrl[];
   popupInterceptor: boolean;

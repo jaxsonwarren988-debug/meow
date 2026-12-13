@@ -1,6 +1,6 @@
 /**
  * GalaxyOS App Store (Software Manager) Catalog
- * Curated SFW, fast web apps & tools that users can Install into the Linux Mint Menu with 1 click.
+ * Curated browser apps and website shortcuts. Store actions pin launchers into the Omen menu; they do not install native packages.
  */
 
 import type { IconName } from "@/components/icons";
@@ -8,6 +8,7 @@ import type { IconName } from "@/components/icons";
 export type StoreCategory =
   | "All"
   | "Installed"
+  | "Saved"
   | "AI"
   | "Coding"
   | "Creativity"
@@ -25,7 +26,7 @@ export interface StoreApp {
   id: string;
   name: string;
   url: string;
-  category: Exclude<StoreCategory, "All" | "Installed">;
+  category: Exclude<StoreCategory, "All" | "Installed" | "Saved">;
   menuCategory: "Internet" | "Media" | "Games" | "System" | "Accessories" | "Preferences";
   description: string;
   image?: string;
@@ -39,6 +40,7 @@ export interface StoreApp {
 export const STORE_CATEGORIES: StoreCategory[] = [
   "All",
   "Installed",
+  "Saved",
   "AI",
   "Coding",
   "Design",
@@ -63,6 +65,8 @@ export const STORE_APPS: StoreApp[] = [
   { id: "builtin-network", name: "Network & Security", url: "/network", category: "Productivity", menuCategory: "Accessories", description: "DNS, RDAP, URL inspection & local .pcap file analyzer with honest browser limits.", glyph: "shield", color: "#4ade80", builtin: true, tag: "System" },
   { id: "builtin-planner", name: "Calendar & Tasks", url: "/planner", category: "Productivity", menuCategory: "Accessories", description: "Task planning, calendar month view & quick notes in the virtual filesystem.", glyph: "clock", color: "#7dd3fc", builtin: true, tag: "Productivity" },
   { id: "builtin-devtools", name: "Developer Tools", url: "/dev", category: "Coding", menuCategory: "Accessories", description: "JSON formatter, line diff viewer & browser storage information.", glyph: "code", color: "#facc15", builtin: true, tag: "Developer" },
+  { id: "builtin-github-discovery", name: "Open Source Projects", url: "/apps#open-source-projects", category: "Coding", menuCategory: "Internet", description: "Explore and search Rust, Linux, WASM, and creative coding projects directly in the App Store website.", glyph: "code", color: "#b59aff", builtin: true, tag: "Website feature" },
+  { id: "builtin-browser-toolkit", name: "Browser Dev Toolkit", url: "/devtools", category: "Coding", menuCategory: "Accessories", description: "Local IPv4 CIDR calculator, Web Crypto digest, UTF-8 Base64, and pasted header parser.", glyph: "wrench", color: "#60d9ba", builtin: true, tag: "Local tools" },
   { id: "builtin-plugincatalog", name: "Plugin Catalog", url: "/plugins/catalog", category: "Productivity", menuCategory: "Preferences", description: "Review permissions and enable, disable, or remove local plugins safely.", glyph: "puzzle", color: "#c084fc", builtin: true, tag: "System" },
   { id: "builtin-paint", name: "Paint", url: "/paint", category: "Creativity", menuCategory: "Accessories", description: "Native Omen canvas painting app — export PNGs.", glyph: "palette", color: "#f472b6", builtin: true, tag: "Linux App" },
   { id: "builtin-editor", name: "Text Editor", url: "/editor", category: "Productivity", menuCategory: "Accessories", description: "Edit sandboxed virtual files (syncs with Terminal & Files).", glyph: "edit", color: "#7dd3fc", builtin: true, tag: "Linux App" },
@@ -75,8 +79,16 @@ export const STORE_APPS: StoreApp[] = [
   { id: "builtin-plugins", name: "Plugins & Tweaks", url: "/plugins", category: "Productivity", menuCategory: "Preferences", description: "Linux Mint applets, desklets, GitHub spices & FPS tweaks.", image: "/wallpapers/liquid-glass-thumb.webp", glyph: "puzzle", color: "#86efac", builtin: true, tag: "Built-in" },
   { id: "builtin-files", name: "File Explorer", url: "/files", category: "Productivity", menuCategory: "Accessories", description: "Browse and edit virtual files synced with Terminal.", image: "/wallpapers/alpine-mirror-thumb.webp", glyph: "folder", color: "#fbbf24", builtin: true, tag: "Built-in" },
   { id: "builtin-tools", name: "Utilities Hub", url: "/tools", category: "Productivity", menuCategory: "Accessories", description: "Calculator, Pomodoro timer, notes, FPS monitor & converter.", image: "/wallpapers/desert-dunes-thumb.webp", glyph: "wrench", color: "#38bdf8", builtin: true, tag: "Built-in" },
+  { id: "builtin-obsidian-vault", name: "Obsidian Vault", url: "/obsidian", category: "Productivity", menuCategory: "Accessories", description: "Edit Markdown in a user-selected local vault folder; no Obsidian sync or upload.", glyph: "note", color: "#b79cff", builtin: true, tag: "Local files" },
+  { id: "builtin-notes", name: "Notes", url: "/notes", category: "Productivity", menuCategory: "Accessories", description: "Create, search, tag, and automatically save local notes.", glyph: "note", color: "#9dd7c8", builtin: true, tag: "Built-in" },
+  { id: "builtin-tasks", name: "Tasks", url: "/tasks", category: "Productivity", menuCategory: "Accessories", description: "Priorities, due dates, filters, and local autosave.", glyph: "check", color: "#a8c9ae", builtin: true, tag: "Built-in" },
+  { id: "builtin-clock-focus", name: "Clock & Focus", url: "/clock", category: "Productivity", menuCategory: "Accessories", description: "Local clock, focus timer, and stopwatch.", glyph: "clock", color: "#8bbeca", builtin: true, tag: "Built-in" },
+  { id: "builtin-calculator", name: "Calculator", url: "/calculator", category: "Tools", menuCategory: "Accessories", description: "Safe arithmetic and local unit conversion.", glyph: "calculator", color: "#91b7de", builtin: true, tag: "Built-in" },
+  { id: "builtin-json-studio", name: "JSON Studio", url: "/json", category: "Coding", menuCategory: "Accessories", description: "Format, minify, validate, and save JSON locally.", glyph: "code", color: "#deb782", builtin: true, tag: "Built-in" },
+  { id: "builtin-markdown", name: "Markdown Editor", url: "/markdown", category: "Productivity", menuCategory: "Accessories", description: "Edit Markdown with a safe preview and local autosave.", glyph: "edit", color: "#b6a9dc", builtin: true, tag: "Built-in" },
+  { id: "builtin-text-diff", name: "Text Diff Lab", url: "/diff", category: "Coding", menuCategory: "Accessories", description: "Compare local text using a worker and optional Rust/WASM build.", glyph: "code", color: "#8dd2c0", builtin: true, tag: "Built-in" },
 
-  // Installable Web Apps (1-click install adds straight into the Linux Mint Menu!)
+  // External web apps (pinning stores a website launcher in the Omen menu).
   // AI
   { id: "store-gemini", name: "Google Gemini", url: "https://gemini.google.com/app", category: "AI", menuCategory: "Internet", description: "Google's AI assistant for writing, coding & brainstorming.", image: "/img/11.png", glyph: "sparkles", color: "#60a5fa", featured: true, tag: "Popular" },
   { id: "store-chatgpt", name: "ChatGPT", url: "https://chatgpt.com/", category: "AI", menuCategory: "Internet", description: "Conversational AI assistant for study, code & research.", glyph: "sparkles", color: "#34d399", featured: true, tag: "Popular" },

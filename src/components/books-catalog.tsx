@@ -131,7 +131,8 @@ export function BooksCatalog() {
                 className="viewer-frame"
                 src={`${SOURCE}/${active.file_name}`}
                 title={active.title}
-                allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; web-share"
+                sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-presentation"
+                allow="autoplay; fullscreen; gamepad"
                 onLoad={() => setGameLoaded(true)}
               />
             </AppErrorBoundary>

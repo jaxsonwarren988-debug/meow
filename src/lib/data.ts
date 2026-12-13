@@ -32,6 +32,8 @@ export const DEFAULT_STATE: GalaxyState = {
   recentBackgrounds: [],
   customApps: [],
   installedStoreApps: [],
+  savedStoreApps: [],
+  savedGitHubRepos: [],
   customAppNames: {},
   savedLiveUrls: [],
   popupInterceptor: true,

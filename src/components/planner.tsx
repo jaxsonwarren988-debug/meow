@@ -10,12 +10,15 @@ interface Task { id: string; title: string; done: boolean; due: string }
 const KEY = "omen_tasks_v1";
 
 const loadTasks = (): Task[] => {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Task[];
-    return Array.isArray(parsed) ? parsed.filter((t) => t && typeof t.id === "string") : [];
-  } catch { return []; }
+  for (const storageKey of [KEY, `${KEY}_backup`]) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as Task[];
+      if (Array.isArray(parsed) && parsed.every((task) => task && typeof task.id === "string" && typeof task.title === "string" && typeof task.done === "boolean" && typeof task.due === "string")) return parsed;
+    } catch { /* recover from the backup copy if the primary is damaged */ }
+  }
+  return [];
 };
 
 export function Planner() {
@@ -29,6 +32,7 @@ export function Planner() {
   });
   const [noteText, setNoteText] = useState("");
   const [noteDirty, setNoteDirty] = useState(false);
+  const [noteSaveError, setNoteSaveError] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -42,8 +46,12 @@ export function Planner() {
 
   const persistTasks = useCallback((next: Task[]) => {
     setTasks(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
-  }, []);
+    try {
+      const serialized = JSON.stringify(next);
+      localStorage.setItem(KEY, serialized);
+      localStorage.setItem(`${KEY}_backup`, serialized);
+    } catch { notify("Couldn’t save tasks: browser storage may be full."); }
+  }, [notify]);
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,11 +62,24 @@ export function Planner() {
     notify("Task saved on this device.");
   };
 
-  const saveNote = () => {
+  const saveNote = useCallback((announce = true) => {
     const res = writeFileNode(loadVfs(), "/root/notes.txt", noteText, false);
-    if (res.ok) { saveVfs(res.root); setNoteDirty(false); notify("Note saved to /root/notes.txt"); }
-    else notify(res.error);
-  };
+    if (res.ok) {
+      saveVfs(res.root);
+      setNoteDirty(false);
+      setNoteSaveError(false);
+      if (announce) notify("Note saved to /root/notes.txt");
+    } else {
+      setNoteSaveError(true);
+      if (announce) notify(res.error);
+    }
+  }, [noteText, notify]);
+
+  useEffect(() => {
+    if (!noteDirty) return;
+    const timer = window.setTimeout(() => saveNote(false), 350);
+    return () => window.clearTimeout(timer);
+  }, [noteDirty, noteText, saveNote]);
 
   const days = useMemo(() => {
     const first = new Date(month.y, month.m, 1);
@@ -74,9 +95,9 @@ export function Planner() {
         <header className="compact-page-head">
           <div>
             <h1>Calendar &amp; Tasks</h1>
-            <p className="page-subtitle">Plan your day and jot quick notes. Tasks live on this device; notes save to the sandboxed virtual filesystem.</p>
+            <p className="page-subtitle">Plan your day and jot quick notes. Tasks save on this device; notes auto-save to the sandboxed virtual filesystem as you type.</p>
           </div>
-          <button type="button" className="btn primary" onClick={saveNote} disabled={!noteDirty}>
+          <button type="button" className="btn primary" onClick={() => saveNote()} disabled={!noteDirty}>
             <Icon name="save" size={14} /> Save note
           </button>
         </header>
@@ -128,8 +149,8 @@ export function Planner() {
               })}
             </div>
             <label className="modal-field" style={{ marginTop: 18 }}>
-              <span>Quick notes (/root/notes.txt)</span>
-              <textarea className="code-output" style={{ minHeight: 120, fontSize: 12.5, width: "100%" }} value={noteText} onChange={(e) => { setNoteText(e.target.value); setNoteDirty(true); }} aria-label="Quick note" />
+              <span>Quick notes (/root/notes.txt) · {noteSaveError ? "Save failed — check browser storage" : noteDirty ? "Saving…" : "Saved on this device"}</span>
+              <textarea className="code-output" style={{ minHeight: 120, fontSize: 12.5, width: "100%" }} value={noteText} onChange={(e) => { setNoteText(e.target.value); setNoteDirty(true); }} onBlur={() => { if (noteDirty) saveNote(false); }} aria-label="Quick note" />
             </label>
           </section>
         </div>

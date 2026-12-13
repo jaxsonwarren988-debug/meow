@@ -9,6 +9,8 @@ import "./v8-theme.css";
 import "./v10-mint.css";
 import "./v11-fusion.css";
 import "./v12-omen.css";
+import "./v13-workspace.css";
+import "./v14-cinematic.css";
 
 export const metadata: Metadata = {
   title: "Omen — Galaxy × Lumen Fusion OS",

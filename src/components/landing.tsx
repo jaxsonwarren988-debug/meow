@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { loadBootWallpaperHint } from "@/lib/local-media";
+import Link from "next/link";
 import { getWallpaper } from "@/lib/wallpapers";
 import { DEFAULT_PLUGINS, type BootStyle } from "@/lib/plugins";
 import { useGalaxy } from "./galaxy-provider";
@@ -27,6 +27,7 @@ function playBootChime(style: BootStyle) {
       osc.start(now + i * 0.035);
       osc.stop(now + 2.3);
     });
+    window.setTimeout(() => { if (ctx.state !== "closed") void ctx.close(); }, 2400);
   } catch {}
 }
 
@@ -41,7 +42,8 @@ function WarpCanvas({ phase, active }: { phase: number; active: boolean }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     let w = 0, h = 0, raf = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const resize = () => {
       w = window.innerWidth;
       h = window.innerHeight;
@@ -52,7 +54,7 @@ function WarpCanvas({ phase, active }: { phase: number; active: boolean }) {
     resize();
     window.addEventListener("resize", resize, { passive: true });
 
-    const count = Math.min(220, Math.max(90, Math.floor((w * h) / 8000)));
+    const count = Math.min(150, Math.max(64, Math.floor((w * h) / 11000)));
     const stars = Array.from({ length: count }, () => ({
       x: (Math.random() - 0.5) * w * 1.8,
       y: (Math.random() - 0.5) * h * 1.8,
@@ -99,7 +101,7 @@ function WarpCanvas({ phase, active }: { phase: number; active: boolean }) {
         }
       }
       ctx.globalAlpha = 1;
-      raf = requestAnimationFrame(draw);
+      if (!reducedMotion) raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
@@ -108,208 +110,109 @@ function WarpCanvas({ phase, active }: { phase: number; active: boolean }) {
   return <canvas ref={ref} className="boot-warp-canvas" aria-hidden="true" />;
 }
 
-const LOG_LINES = [
-  "omen kernel 6.12.0-omen ……… OK",
-  "mounting /dev/omen …………… OK",
-  "loading live wallpaper engine … OK",
-  "starting desktop styles (mint · macos · lumen) … OK",
-  "spawning Ciri AI, VFS sandbox & Omen-Play … OK",
-  "applying plugins, spices & lux profile … OK",
-  "ignition ………………………… OK",
-];
-
 export function Landing() {
   const router = useRouter();
   const { state, hydrated, update } = useGalaxy();
   const plugins = state.desktopLayout?.plugins || DEFAULT_PLUGINS;
-  const [progress, setProgress] = useState(0);
-  const [done, setDone] = useState(false);
   const [exiting, setExiting] = useState(false);
-  const [flash, setFlash] = useState(false);
-  const [hintLabel, setHintLabel] = useState("");
   const redirectedRef = useRef(false);
-  const lastEnterRef = useRef(0);
-
-  const bootStyle: BootStyle = plugins.bootStyle || "fusion";
+  const wallpaper = useMemo(() => getWallpaper(state.wallpaper.id), [state.wallpaper.id]);
   const osName = (plugins.osName || "Omen").trim() || "Omen";
-  const badge = (plugins.menuBadge || "").trim() || "Ω";
-  const letters = osName.toUpperCase().split("");
-  const speed = plugins.bootSpeed || "normal";
-  const duration = plugins.turboMode ? 1000 : speed === "fast" ? 1500 : speed === "cinematic" ? 4200 : 2900;
-
-  const activeWallpaperLabel = useMemo(() => {
-    const local = getWallpaper(state.wallpaper.id);
-    return local?.name || state.wallpaper.remoteLabel || hintLabel || "Northern Lights";
-  }, [hintLabel, state.wallpaper.id, state.wallpaper.remoteLabel]);
-
-  useEffect(() => {
-    const hint = loadBootWallpaperHint();
-    if (hint?.label) {
-      const t = setTimeout(() => setHintLabel(hint.label), 0);
-      return () => clearTimeout(t);
-    }
-  }, []);
+  const badge = (plugins.menuBadge || "Ω").trim() || "Ω";
+  const wallpaperLabel = wallpaper?.name || state.wallpaper.remoteLabel || "Your selected wallpaper";
 
   const enter = useCallback(
     (dest: "/os" | "/play" | "/ai" | "/books", mode?: "os" | "website") => {
       if (redirectedRef.current) return;
       redirectedRef.current = true;
-      if (plugins.bootSound) playBootChime(bootStyle);
-      setFlash(true);
       setExiting(true);
+      if (plugins.bootSound) playBootChime(plugins.bootStyle || "fusion");
       if (mode && state.mode !== mode) update({ mode });
-      setTimeout(() => router.push(dest), plugins.turboMode ? 60 : 340);
+      router.push(dest);
     },
-    [bootStyle, plugins.bootSound, plugins.turboMode, router, state.mode, update]
+    [plugins.bootSound, plugins.bootStyle, router, state.mode, update]
   );
 
   useEffect(() => {
     router.prefetch("/os");
-    const started = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - started) / duration);
-      const eased = 1 - Math.pow(1 - t, 2.4);
-      setProgress(Math.min(100, eased * 100));
-      if (t < 1) frame = requestAnimationFrame(tick);
-      else {
-        setDone(true);
-        if (flash === false) setFlash(true);
+  }, [router]);
+
+  // Cinematic auto-launch is short and cancellable; it is a visual transition,
+  // not a fake loading meter. Reduced-motion and turbo users launch immediately.
+  useEffect(() => {
+    if (!hydrated || redirectedRef.current) return;
+    if (!plugins.showBootSplash) { enter("/os", "os"); return; }
+    if (!plugins.autoBootDesktop) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const speed = plugins.bootSpeed || "normal";
+    const delay = reduced || plugins.turboMode ? 0 : speed === "fast" ? 450 : speed === "cinematic" ? 1600 : 1050;
+    const timer = window.setTimeout(() => enter("/os", "os"), delay);
+    return () => window.clearTimeout(timer);
+  }, [enter, hydrated, plugins.autoBootDesktop, plugins.bootSpeed, plugins.showBootSplash, plugins.turboMode]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" || event.key === "Enter") {
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest("button,a,input,textarea,select")) return;
+        enter("/os", "os");
       }
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [duration, router]);
-
-  // Auto-boot when ready; double-tap Enter or click to skip
-  useEffect(() => {
-    if (!done || !hydrated || !plugins.autoBootDesktop || redirectedRef.current) return;
-    const t = setTimeout(() => enter("/os", "os"), bootStyle === "lumen" ? 600 : 420);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, hydrated, plugins.autoBootDesktop, bootStyle]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        const now = Date.now();
-        if (done || now - lastEnterRef.current < 450) enter("/os", "os");
-        lastEnterRef.current = now;
-      } else if (e.key === "Escape") enter("/os", "os");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, enter]);
+  }, [enter]);
 
-  const phase = progress / 100;
-  const showLogs = plugins.showBootLogs && !plugins.turboMode;
-  const visibleLogs = showLogs ? LOG_LINES.filter((_, i) => phase * LOG_LINES.length > i) : [];
-  const logoPhase = phase < 0.18 ? 0 : phase < 0.5 ? (phase - 0.18) / 0.32 : 1;
-  const glitch = phase > 0.5 && phase < 0.62 && Math.floor(phase * 60) % 5 === 0; // deterministic glitch flicker
+  const wallpaperStyle = { backgroundImage: `url("${wallpaper?.preview || "/wallpapers/aurora-preview.webp"}")` };
 
   return (
-    <main
-      className={`boot-v12 boot-style-${bootStyle} ${exiting ? "is-exiting" : ""} ${flash && exiting ? "is-flash" : ""}`}
-      onClick={() => { if (done) enter("/os", "os"); }}
-    >
-      <div className="boot-backdrop-fallback" aria-hidden="true" />
-      <div className="boot-v12-scrim" aria-hidden="true" />
-      <WarpCanvas phase={phase} active={!plugins.turboMode} />
-      {!plugins.turboMode && <div className="boot-scanlines" aria-hidden="true" />}
-      {bootStyle === "fusion" && !plugins.turboMode && (
-        <>
-          <div className="boot-aurora-orb orb-a" aria-hidden="true" />
-          <div className="boot-aurora-orb orb-b" aria-hidden="true" />
-        </>
-      )}
-      <div className="boot-flash" aria-hidden="true" />
+    <main className={`boot-v14 ${exiting ? "is-exiting" : ""}`}>
+      <div className="boot-v14-wallpaper" style={wallpaperStyle} aria-hidden="true" />
+      <div className="boot-v14-shade" aria-hidden="true" />
+      <WarpCanvas phase={0.58} active={!plugins.turboMode} />
+      <div className="boot-v14-grain" aria-hidden="true" />
+      <div className="boot-v14-glow glow-one" aria-hidden="true" />
+      <div className="boot-v14-glow glow-two" aria-hidden="true" />
 
-      {bootStyle === "macos" ? (
-        <section className="boot-v12-macos" aria-label={`${osName} boot`}>
-          <div className="boot-mac-logo"><Icon name="apple" size={72} /></div>
-          <div className="boot-mac-bar" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-            <div style={{ transform: `scaleX(${progress / 100})` }} />
+      <header className="boot-v14-nav">
+        <Link className="boot-v14-brand" href="/" aria-label={`${osName} home`}>
+          <span className="boot-v14-brand-mark">{badge}</span>
+          <span>{osName}<small>FUSION DESKTOP</small></span>
+        </Link>
+        <div className="boot-v14-local"><span /> LOCAL-FIRST · BROWSER WORKSPACE</div>
+      </header>
+
+      <div className="boot-v14-layout">
+        <section className="boot-v14-copy" aria-labelledby="boot-title">
+          <p className="boot-v14-eyebrow"><span className="boot-v14-pulse" /> A DESKTOP THAT FEELS LIKE YOURS</p>
+          <h1 id="boot-title">Your world.<br /><span>Your desktop.</span></h1>
+          <p className="boot-v14-description">A cinematic workspace for the things you do every day. Personal, expressive, and ready when you are.</p>
+          {plugins.bootGreeting?.trim() && <p className="boot-v14-greeting">“{plugins.bootGreeting.trim()}”</p>}
+          <div className="boot-v14-pills"><span>✦ Live wallpapers</span><span>⌘ Launch from Menu</span><span>◈ Local by design</span></div>
+          <div className="boot-v14-actions">
+            <button type="button" className="boot-v14-enter" onClick={() => enter("/os", "os")}><Icon name="monitor" size={17} /> Enter {osName}<Icon name="right" size={15} /></button>
+            <button type="button" className="boot-v14-secondary" onClick={() => enter("/play", "os")}><Icon name="gamepad" size={16} /> Explore Play</button>
+            <button type="button" className="boot-v14-secondary" onClick={() => enter("/ai", "os")}><Icon name="sparkles" size={16} /> Ciri AI</button>
           </div>
-          <p className="boot-mac-sub">{osName} · {activeWallpaperLabel}</p>
-          <button type="button" className="boot-skip" onClick={(e) => { e.stopPropagation(); enter("/os", "os"); }}>
-            {done ? "Enter Desktop →" : "Skip"}
-          </button>
+          <p className="boot-v14-hint">Press Enter to open your desktop <span>·</span> <span>{wallpaperLabel}</span></p>
         </section>
-      ) : (
-        <section className="boot-v12-card" aria-label={`${osName} boot sequence`}>
-          <div className="omen-reactor" aria-hidden="true">
-            <span className="oreactor r1" />
-            <span className="oreactor r2" />
-            <span className="oreactor r3" />
-            <span className="oreactor r4" />
-            <span className="oreactor-core">{badge}</span>
-            <svg className="oreactor-sparks" viewBox="0 0 100 100" aria-hidden="true">
-              {Array.from({ length: 8 }, (_, i) => (
-                <line key={i} x1="50" y1="6" x2="50" y2="16" transform={`rotate(${i * 45} 50 50)`} />
-              ))}
-            </svg>
+
+        <section className="boot-v14-stage" aria-label="Preview of the Omen desktop">
+          <div className="boot-v14-orbit orbit-a" aria-hidden="true" />
+          <div className="boot-v14-orbit orbit-b" aria-hidden="true" />
+          <div className="boot-v14-preview" aria-hidden="true">
+            <div className="boot-v14-preview-top"><div className="boot-v14-dot-row"><i/><i/><i/></div><span>OMEN · WORKSPACE</span><span className="boot-v14-top-right">⌁ &nbsp; ◔ &nbsp; ⋯</span></div>
+            <div className="boot-v14-preview-art" style={wallpaperStyle}>
+              <div className="boot-v14-preview-title"><small>YOUR SPACE, YOUR RULES</small><strong>Make room<br/>for what matters.</strong><span>Private tools. A more personal desktop.</span></div>
+              <div className="boot-v14-preview-widget"><span className="boot-v14-widget-icon"><Icon name="sparkles" size={14}/></span><span><small>READY WHEN YOU ARE</small><strong>Open your workspace</strong></span><Icon name="right" size={13}/></div>
+              <div className="boot-v14-preview-dock"><span><Icon name="browser" size={14}/></span><span><Icon name="note" size={14}/></span><span><Icon name="gamepad" size={14}/></span><span><Icon name="music" size={14}/></span><i/></div>
+            </div>
           </div>
-
-          <p className="boot-v12-kicker">OMEN OS // FUSION KERNEL v12</p>
-          <h1
-            className={`boot-v12-logo ${glitch ? "is-glitch" : ""}`}
-            data-text={osName.toUpperCase()}
-            aria-label={osName}
-          >
-            {letters.map((ch, i) => (
-              <span
-                key={i}
-                className="boot-letter"
-                style={{
-                  opacity: logoPhase * letters.length > i ? 1 : 0,
-                  transform: logoPhase * letters.length > i ? "none" : "translateY(26px) scale(.7)",
-                  transitionDelay: `${i * 55}ms`,
-                }}
-              >
-                {ch === " " ? " " : ch}
-              </span>
-            ))}
-          </h1>
-          <div className="boot-v12-line" aria-hidden="true" style={{ transform: `scaleX(${Math.min(1, logoPhase)})` }} />
-          <p className="boot-v12-tag" style={{ opacity: logoPhase > 0.8 ? 1 : 0 }}>
-            {plugins.bootGreeting || "Welcome to Omen."} <span className="boot-wp">· {activeWallpaperLabel}</span>
-          </p>
-
-          <div className="boot-v12-ring-wrap" aria-hidden="true">
-            <svg viewBox="0 0 120 120" className="boot-v12-ring">
-              <circle cx="60" cy="60" r="52" className="ring-bg" />
-              <circle
-                cx="60" cy="60" r="52" className="ring-fg"
-                strokeDasharray={`${(progress / 100) * 326.7} 326.7`}
-              />
-            </svg>
-            <span className="boot-v12-pct">{Math.round(progress)}%</span>
-          </div>
-
-          {showLogs && (
-            <ul className="boot-v12-logs" aria-hidden="true">
-              {visibleLogs.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          )}
-
-          <div className="boot-v12-actions">
-            <button type="button" className="btn primary boot-go" onClick={(e) => { e.stopPropagation(); enter("/os", "os"); }}>
-              <Icon name="monitor" size={14} /> {done ? "Enter Omen Desktop" : "Launch Omen"}
-            </button>
-            <button type="button" className="btn" onClick={(e) => { e.stopPropagation(); enter("/play", "os"); }}>
-              <Icon name="gamepad" size={14} /> Omen-Play
-            </button>
-            <button type="button" className="btn" onClick={(e) => { e.stopPropagation(); enter("/ai", "os"); }}>
-              <Icon name="sparkles" size={14} /> Ciri AI
-            </button>
-          </div>
-          <span className="boot-v12-hint">Click anywhere or double-tap ENTER to skip the boot · rename the OS in Settings → Profile &amp; Lux</span>
+          <div className="boot-v14-float float-top"><span className="boot-v14-float-icon"><Icon name="shield" size={15}/></span><span><small>YOUR CONTENT</small><strong>Stays on this device</strong></span></div>
+          <div className="boot-v14-float float-bottom"><span className="boot-v14-float-icon accent"><Icon name="image" size={15}/></span><span><small>NOW SHOWING</small><strong>{wallpaperLabel}</strong></span></div>
+          <div className="boot-v14-stage-caption"><span className="boot-v14-stage-line"/> A LITTLE MORE YOU <span className="boot-v14-stage-line"/></div>
         </section>
-      )}
+      </div>
+      <footer className="boot-v14-footer"><span>OMEN / FUSION DESKTOP</span><span>CHOOSE A DESTINATION TO CONTINUE</span><button type="button" onClick={() => enter("/os", "os")}>Skip intro <Icon name="right" size={12}/></button></footer>
     </main>
   );
 }

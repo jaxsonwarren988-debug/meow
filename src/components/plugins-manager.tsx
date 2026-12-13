@@ -28,10 +28,12 @@ import { useGalaxy } from "./galaxy-provider";
 import { Icon, type IconName } from "./icons";
 import { SiteHeader } from "./site-header";
 import { PreferenceSwitch } from "./appearance-settings";
+import { FirstPartyPluginCenter } from "./first-party-plugin-center";
 
-type SpiceTab = "github" | "tweaks" | "customize" | "applets" | "desklets" | "extensions";
+type SpiceTab = "first-party" | "github" | "tweaks" | "customize" | "applets" | "desklets" | "extensions";
 
 const TABS: Array<{ id: SpiceTab; label: string; icon: IconName }> = [
+  { id: "first-party", label: "Plugin Center", icon: "puzzle" },
   { id: "github", label: "GitHub Spices", icon: "code" },
   { id: "tweaks", label: "FPS & Speed", icon: "zap" },
   { id: "customize", label: "Names & UI", icon: "edit" },
@@ -67,7 +69,7 @@ const BADGE_PRESETS = ["M", "G", "✦", "⚡", "🐧", "λ", "⌘", "●", "◈"
 
 export function PluginsManager() {
   const { state, syncStatus, update, saveNow, renameApp, notify } = useGalaxy();
-  const [tab, setTab] = useState<SpiceTab>("github");
+  const [tab, setTab] = useState<SpiceTab>("first-party");
   const [query, setQuery] = useState("");
   const [spiceCat, setSpiceCat] = useState<string>("All");
   const [cacheBytes, setCacheBytes] = useState(0);
@@ -386,6 +388,8 @@ export function PluginsManager() {
             </label>
           )}
         </div>
+
+        {tab === "first-party" && <FirstPartyPluginCenter />}
 
         {/* 1. GITHUB & COMMUNITY SPICES */}
         {tab === "github" && (
@@ -781,19 +785,15 @@ export function PluginsManager() {
                 <Link className="btn" href="/" style={{ minHeight: 28, padding: "3px 10px", fontSize: 11 }}>Preview Boot</Link>
               </div>
               <div className="settings-row">
-                <div><h3>Quick Boot Splash on Desktop</h3><p>Shows a brief boot overlay over your last wallpaper on fresh session open.</p></div>
+                <div><h3>Cinematic landing screen</h3><p>Show the animated wallpaper-aware intro at /. Turn off to open the desktop directly.</p></div>
                 <PreferenceSwitch checked={plugins.showBootSplash} label="Show boot splash" onChange={() => patchPlugins({ showBootSplash: !plugins.showBootSplash })} />
               </div>
               <div className="settings-row">
-                <div><h3>Auto-Enter Desktop</h3><p>Automatically jump straight to Desktop once boot finishes.</p></div>
+                <div><h3>Auto-launch desktop</h3><p>Open the desktop after the intro animation. Launch buttons remain available immediately.</p></div>
                 <PreferenceSwitch checked={plugins.autoBootDesktop} label="Auto-boot desktop" onChange={() => patchPlugins({ autoBootDesktop: !plugins.autoBootDesktop })} />
               </div>
               <div className="settings-row">
-                <div><h3>Show Boot Status Lines</h3><p>Displays concise Linux-style `[ OK ]` steps during boot.</p></div>
-                <PreferenceSwitch checked={plugins.showBootLogs} label="Show boot logs" onChange={() => patchPlugins({ showBootLogs: !plugins.showBootLogs })} />
-              </div>
-              <div className="settings-row">
-                <div><h3>Boot Speed</h3><p>Control how fast the loading screen finishes.</p></div>
+                <div><h3>Auto-launch timing</h3><p>Controls only the cinematic auto-launch pause; buttons open instantly.</p></div>
                 <div className="segmented-control">
                   {(["fast", "normal", "cinematic"] as BootSpeed[]).map((sp) => (
                     <button key={sp} type="button" className={plugins.bootSpeed === sp ? "selected" : ""} onClick={() => patchPlugins({ bootSpeed: sp })} style={{ textTransform: "capitalize" }}>
@@ -803,7 +803,7 @@ export function PluginsManager() {
                 </div>
               </div>
               <div className="settings-row">
-                <div><h3>Boot Greeting</h3><p>Custom text displayed as the desktop becomes ready.</p></div>
+                <div><h3>Landing greeting</h3><p>Optional personal line on the cinematic intro.</p></div>
                 <input className="text-input" style={{ maxWidth: 240 }} value={plugins.bootGreeting} onChange={(e) => patchPlugins({ bootGreeting: e.target.value })} aria-label="Boot greeting" />
               </div>
             </section>

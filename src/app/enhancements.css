@@ -35,3 +35,17 @@ html{color-scheme:dark}body{position:relative;isolation:isolate;background:#090d
 .connection-results{display:grid;gap:8px;margin-top:18px}.connection-results>div{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ffffff0b;border-radius:10px;background:#080e1d2b}.connection-results>div>div{display:flex;flex-direction:column;gap:5px;flex:1}.connection-results strong{font-size:12px;font-weight:400;color:#c5d0e5}.connection-results small{font-size:10px;color:#788baa;line-height:1.5}.connection-results>div>span:last-child{font-size:9px;color:#9cacbf}.connection-results>div>span:first-child{display:grid;place-items:center}
 @media(max-width:650px){.browser-shortcuts{display:grid;grid-template-columns:repeat(3,66px);gap:20px 23px}.browser-shortcut{width:66px}.wallpaper-credit{display:none}}
 @media(prefers-reduced-motion:reduce){.wallpaper-stage *{animation:none!important}}
+
+/* Local animated cursor charms: stored as appearance preference and disabled by system-cursor selection. */
+.cursor-pack-options{display:flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:500px}
+.cursor-pack-option{min-width:70px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 9px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface-2);color:var(--color-text-muted);transition:border-color .16s ease,background .16s ease,transform .16s ease}
+.cursor-pack-option:hover{transform:translateY(-2px);color:var(--color-text)}
+.cursor-pack-option.selected{border-color:color-mix(in srgb,var(--accent) 65%,transparent);background:color-mix(in srgb,var(--accent) 12%,var(--color-surface-2));color:var(--color-text)}
+.cursor-pack-option:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.cursor-pack-option>span{font-size:20px;line-height:1.1}
+.cursor-pack-option small{font-size:8px;white-space:nowrap}
+@media(max-width:900px){.cursor-packs-row{align-items:flex-start!important}.cursor-pack-options{max-width:100%}}
+@media(max-width:560px){.cursor-pack-options{display:grid;grid-template-columns:repeat(3,minmax(68px,1fr));width:100%}.cursor-pack-option{min-width:0}}
+.store-origin{display:block!important;max-width:100%;margin-top:3px;color:var(--color-text-subtle)!important;font-size:8px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.store-save-button.saved{color:#ffe28a;border-color:#ffe28a44}
+.store-sort{flex:none;width:auto;min-height:34px;font-size:10px}

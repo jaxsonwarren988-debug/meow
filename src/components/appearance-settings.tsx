@@ -116,6 +116,19 @@ export function AppearanceSettings() {
           </div>
         </div>
 
+        <div className="settings-row cursor-packs-row">
+          <div><h3>Animated cursor charms</h3><p>Pick a tiny local cursor accent. The browser’s pointer remains functional; text fields and touch devices use their usual cursors. Reduced motion disables the charm animation.</p></div>
+          <div className="cursor-pack-options" role="group" aria-label="Animated cursor style">
+            {([
+              { id: "system", label: "System", charm: "↖" },
+              { id: "sparkles", label: "Stardust", charm: "✦" },
+              { id: "hearts", label: "Sweethearts", charm: "♥" },
+              { id: "pawprints", label: "Paw prints", charm: "🐾" },
+              { id: "bubbles", label: "Bubbles", charm: "◌" },
+            ] as const).map((option) => <button key={option.id} type="button" className={`cursor-pack-option ${a.cursorPack === option.id ? "selected" : ""}`} aria-pressed={a.cursorPack === option.id} onClick={() => change({ cursorPack: option.id })}><span aria-hidden="true">{option.charm}</span><small>{option.label}</small></button>)}
+          </div>
+        </div>
+
         {(
           [
             { key: "glassOpacity", name: "Window opacity", text: "Keep your wallpaper in view, or focus on what’s in front.", min: 35, max: 100, unit: "%" },

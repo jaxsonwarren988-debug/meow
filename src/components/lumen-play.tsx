@@ -217,7 +217,7 @@ export function LumenPlay() {
                   </div>
                 </div>
               )}
-              <iframe className="viewer-frame" src={`${SOURCE}/${active.file_name}`} title={active.title} allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write" onLoad={() => { setLoaded(true); setGameError(false); }} />
+              <iframe className="viewer-frame" src={`${SOURCE}/${active.file_name}`} title={active.title} sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-presentation" allow="autoplay; fullscreen; gamepad" onLoad={() => { setLoaded(true); setGameError(false); }} />
               </AppErrorBoundary>
             </div>
           </div>
