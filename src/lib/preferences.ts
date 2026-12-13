@@ -20,6 +20,7 @@ import { DEFAULT_LUX_PROFILE, type LuxProfile } from "./lumen";
 export type ParticleMode = "auto" | "none" | "petals" | "rain" | "stars" | "fireflies" | "aurora" | "snow";
 export type ColorScheme = "dark" | "light";
 export type MenuStyle = "mint" | "launchpad";
+export type CursorPack = "system" | "sparkles" | "hearts" | "pawprints" | "bubbles";
 
 export interface AppearancePreferences {
   colorScheme: ColorScheme;
@@ -34,6 +35,7 @@ export interface AppearancePreferences {
   desktopIcons: boolean;
   clock24: boolean;
   openBrowserOnBoot: boolean;
+  cursorPack: CursorPack;
 }
 
 export interface WallpaperPreferences {
@@ -139,6 +141,7 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
   desktopIcons: false,
   clock24: false,
   openBrowserOnBoot: false,
+  cursorPack: "system",
 };
 
 export const DEFAULT_WALLPAPER: WallpaperPreferences = {
@@ -288,6 +291,7 @@ export function normalizeAppearance(
     desktopIcons: bool(v.desktopIcons, base.desktopIcons),
     clock24: bool(v.clock24, base.clock24),
     openBrowserOnBoot: bool(v.openBrowserOnBoot, base.openBrowserOnBoot),
+    cursorPack: ["system", "sparkles", "hearts", "pawprints", "bubbles"].includes(String(v.cursorPack)) ? v.cursorPack as CursorPack : base.cursorPack,
   };
 }
 

@@ -106,6 +106,12 @@ function sanitizeState(input: unknown, old: GalaxyState): GalaxyState {
     installedStoreApps: Array.isArray(value.installedStoreApps)
       ? [...new Set(strings(value.installedStoreApps, [], 150))]
       : current.installedStoreApps,
+    savedStoreApps: Array.isArray(value.savedStoreApps)
+      ? [...new Set(strings(value.savedStoreApps, [], 300).filter((id) => /^[\w-]{1,100}$/.test(id)))]
+      : current.savedStoreApps,
+    savedGitHubRepos: Array.isArray(value.savedGitHubRepos)
+      ? [...new Set(strings(value.savedGitHubRepos, [], 200).filter((repo) => /^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repo)))]
+      : current.savedGitHubRepos,
     customAppNames: value.customAppNames !== undefined ? sanitizeAppNames(value.customAppNames, current.customAppNames) : current.customAppNames,
     savedLiveUrls: value.savedLiveUrls !== undefined ? sanitizeLiveUrls(value.savedLiveUrls, current.savedLiveUrls) : current.savedLiveUrls,
     popupInterceptor: typeof value.popupInterceptor === "boolean" ? value.popupInterceptor : current.popupInterceptor,

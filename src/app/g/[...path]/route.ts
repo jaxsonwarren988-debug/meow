@@ -67,6 +67,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ path?: 
   }
   const pathname = "/" + path.join("/");
   const upstreamUrl = `${UPSTREAM}${pathname}${request.nextUrl.search}`;
+  const directGameUrl = `${UPSTREAM}/${path.map((part) => encodeURIComponent(part)).join("/")}`;
   const ext = extOf(pathname);
   const isHtml = ext === "html" || ext === "" || ext === "htm";
   const isAsset = !isHtml;
@@ -116,7 +117,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ path?: 
     }
     return new Response(upstream.body, { status: upstream.status, headers });
   } catch {
-    return new Response("Game proxy timeout", { status: 504 });
+    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Game temporarily unavailable</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f19;color:#e2e8f0;font:14px/1.6 system-ui}.card{max-width:430px;margin:20px;padding:26px;border:1px solid #ffffff22;border-radius:16px;background:#ffffff08;text-align:center}h1{font-size:20px;margin:0 0 8px}p{color:#aab6c8;margin:0 0 18px}a,button{display:inline-block;margin:4px;padding:9px 14px;border:1px solid #ffffff28;border-radius:9px;background:#ffffff10;color:#fff;font:inherit;text-decoration:none;cursor:pointer}</style></head><body><main class="card"><h1>Game temporarily unavailable</h1><p>The game catalog is here, but its game-content server did not respond. Try again later or return to the game library.</p><button onclick="location.reload()">Retry</button><a href="${directGameUrl}" target="_blank" rel="noopener noreferrer">Try game provider directly</a><a href="/play" target="_top">Back to Lumen-Play</a><a href="/books" target="_top">Back to game library</a></main></body></html>`, { status: 504, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   }
 }
 

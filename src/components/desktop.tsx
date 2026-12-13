@@ -22,7 +22,6 @@ import {
 import { STORE_APPS } from "@/lib/app-store";
 import { evaluateExpressionText } from "@/lib/safe-math";
 import { countNodes, loadVfs, subscribeVfs } from "@/lib/virtual-fs";
-import { getWallpaper } from "@/lib/wallpapers";
 import { useGalaxy } from "./galaxy-provider";
 import { LuxAvatar, LuxName } from "./lux-avatar";
 import { Icon, type IconName } from "./icons";
@@ -78,13 +77,23 @@ const BUILTIN_APPS: Array<Omit<AppItem, "originalName">> = [
   { id: "terminal", name: "Terminal", url: "/terminal", icon: "", glyph: "terminal", glyphColor: "#4ade80", description: "Sandboxed Linux shell (xterm.js + local VFS)", category: "System" },
   { id: "files", name: "Files", url: "/files", icon: "", glyph: "folder", glyphColor: "#fbbf24", description: "Virtual file explorer synced with Terminal", category: "Accessories" },
   { id: "wallpapers", name: "Wallpapers", url: "/wallpapers", icon: "", glyph: "image", glyphColor: "#f472b6", description: "DesktopHut live, Lumen gradients & 4K gallery", category: "Preferences" },
-  { id: "apps", name: "App Store", url: "/apps", icon: "/assets/icons/apps.png", glyph: "download", glyphColor: "#818cf8", description: "Install & manage 65+ apps in your Menu", category: "Internet" },
+  { id: "apps", name: "App Store", url: "/apps", icon: "/assets/icons/apps.png", glyph: "download", glyphColor: "#818cf8", description: "Browse apps and pin website shortcuts to your Menu", category: "Internet" },
   { id: "plugins", name: "Plugins & Tweaks", url: "/plugins", icon: "", glyph: "puzzle", glyphColor: "#86efac", description: "GitHub spices, FPS tweaks, applets & naming", category: "Preferences" },
   { id: "tools", name: "Utilities", url: "/tools", icon: "", glyph: "wrench", glyphColor: "#38bdf8", description: "Calculator, Pomodoro, notes, monitor & converter", category: "Accessories" },
+  { id: "obsidian-vault", name: "Obsidian Vault", url: "/obsidian", icon: "", glyph: "note", glyphColor: "#b79cff", description: "Edit Markdown in a folder you explicitly select; local-only vault access", category: "Accessories" },
+  { id: "notes", name: "Notes", url: "/notes", icon: "", glyph: "note", glyphColor: "#9dd7c8", description: "Create, search, tag, and automatically save local notes", category: "Accessories" },
+  { id: "tasks", name: "Tasks", url: "/tasks", icon: "", glyph: "check", glyphColor: "#a8c9ae", description: "Priorities, completion, due dates, and local autosave", category: "Accessories" },
+  { id: "clock-focus", name: "Clock & Focus", url: "/clock", icon: "", glyph: "clock", glyphColor: "#8bbeca", description: "Local clock, focus timer, and stopwatch", category: "Accessories" },
+  { id: "calculator", name: "Calculator", url: "/calculator", icon: "", glyph: "calculator", glyphColor: "#91b7de", description: "Safe arithmetic parser and length, mass, temperature, volume conversion", category: "Accessories" },
+  { id: "json-studio", name: "JSON Studio", url: "/json", icon: "", glyph: "code", glyphColor: "#deb782", description: "Format, minify, and validate JSON with local autosave", category: "Accessories" },
+  { id: "markdown", name: "Markdown Editor", url: "/markdown", icon: "", glyph: "edit", glyphColor: "#b6a9dc", description: "Write Markdown with an escaped, safe preview and autosave", category: "Accessories" },
+  { id: "text-diff", name: "Text Diff Lab", url: "/diff", icon: "", glyph: "code", glyphColor: "#8dd2c0", description: "Compare text locally in a worker with a Rust/WASM engine when built", category: "Accessories" },
   { id: "settings", name: "Settings", url: "/settings", icon: "/assets/icons/settings.png", glyph: "settings", glyphColor: "#94a3b8", description: "OS style, macOS mode, boot, dock, themes & backups", category: "Preferences" },
   { id: "network", name: "Network & Security", url: "/network", icon: "", glyph: "shield", glyphColor: "#4ade80", description: "DNS, URL inspection & local .pcap analyzer", category: "System", defaultOnDesktop: true },
   { id: "planner", name: "Calendar & Tasks", url: "/planner", icon: "", glyph: "clock", glyphColor: "#7dd3fc", description: "Plan tasks and jot notes in the sandboxed filesystem", category: "Accessories", defaultOnDesktop: true },
   { id: "devtools", name: "Developer Tools", url: "/dev", icon: "", glyph: "code", glyphColor: "#facc15", description: "JSON formatter, diff viewer & storage info", category: "Accessories", defaultOnDesktop: true },
+  { id: "github-discovery", name: "Open Source Projects", url: "/apps#open-source-projects", icon: "", glyph: "code", glyphColor: "#b59aff", description: "Explore Rust, Linux, WASM & creative coding projects on the website", category: "Accessories" },
+  { id: "browser-dev-toolkit", name: "Browser Dev Toolkit", url: "/devtools", icon: "", glyph: "wrench", glyphColor: "#60d9ba", description: "CIDR, text hashes, Base64 & header parser", category: "Accessories" },
   { id: "plugincatalog", name: "Plugin Catalog", url: "/plugins/catalog", icon: "", glyph: "puzzle", glyphColor: "#c084fc", description: "Permission-gated local plugin catalog with sandboxed previews", category: "Preferences", defaultOnDesktop: true },
   { id: "paint", name: "Paint", url: "/paint", icon: "", glyph: "palette", glyphColor: "#f472b6", description: "Native canvas painting app — export PNGs", category: "Accessories" },
   { id: "editor", name: "Text Editor", url: "/editor", icon: "", glyph: "edit", glyphColor: "#7dd3fc", description: "Edit sandboxed virtual files (syncs with Terminal & Files)", category: "Accessories" },
@@ -99,7 +108,7 @@ const BUILTIN_APPS: Array<Omit<AppItem, "originalName">> = [
 ];
 
 const MINT_CATEGORIES: Array<{ id: "All" | "Favorites" | AppCategory; label: string; icon: IconName }> = [
-  { id: "All", label: "All Applications", icon: "grid" },
+  { id: "All", label: "All Apps", icon: "grid" },
   { id: "Favorites", label: "Favorites", icon: "star" },
   { id: "Internet", label: "Internet", icon: "globe" },
   { id: "Media", label: "Sound & Video", icon: "music" },
@@ -340,6 +349,9 @@ export function Desktop() {
   const [menuSearch, setMenuSearch] = useState("");
   const [menuHover, setMenuHover] = useState<AppItem | null>(null);
   const [menuCursor, setMenuCursor] = useState(0);
+  const [appDrawerCategory, setAppDrawerCategory] = useState<"All" | "Favorites" | "Recent" | "Hidden" | AppCategory>("All");
+  const [appDrawerView, setAppDrawerView] = useState<"grid" | "list">("grid");
+  const [recentAppIds, setRecentAppIds] = useState<string[]>([]);
   const [quickOpen, setQuickOpen] = useState(false);
   const [panelRevealed, setPanelRevealed] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -360,8 +372,6 @@ export function Desktop() {
   const [calcExpr, setCalcExpr] = useState("");
   const [calcOut, setCalcOut] = useState("");
   const [quoteIdx, setQuoteIdx] = useState(0);
-  const [bootOverlay, setBootOverlay] = useState(false);
-  const [bootFading, setBootFading] = useState(false);
   const [dockHoverIdx, setDockHoverIdx] = useState<number | null>(null);
   const [bouncingId, setBouncingId] = useState<string | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
@@ -379,21 +389,6 @@ export function Desktop() {
 
   useEffect(() => { insetsRef.current = { top: topInset, bottom: bottomInset }; }, [topInset, bottomInset]);
   useEffect(() => { windowsRef.current = windows; }, [windows]);
-
-  // Brief boot splash once per session
-  useEffect(() => {
-    try {
-      if (sessionStorage.getItem("galaxy_os_booted") === "1") return;
-      sessionStorage.setItem("galaxy_os_booted", "1");
-    } catch {}
-    if (plugins.showBootSplash === false) return;
-    const showT = setTimeout(() => setBootOverlay(true), 0);
-    const ms = plugins.turboMode ? 320 : plugins.bootSpeed === "cinematic" ? 1300 : plugins.bootSpeed === "normal" ? 850 : 550;
-    const fadeT = setTimeout(() => setBootFading(true), ms);
-    const hideT = setTimeout(() => setBootOverlay(false), ms + 280);
-    return () => { clearTimeout(showT); clearTimeout(fadeT); clearTimeout(hideT); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Idle auto-lock (from Lumen-OS)
   const idleLockOn = hasExt("ext-idle-lock");
@@ -478,21 +473,41 @@ export function Desktop() {
     [allApps, layout.hiddenShortcuts, layout.shortcutPositions, showIcons]
   );
 
+  const hiddenMenuAppIds = layout.hiddenMenuApps || [];
+  const hiddenMenuAppSet = useMemo(() => new Set(hiddenMenuAppIds), [hiddenMenuAppIds]);
   const favoriteApps = useMemo(
-    () => (layout.favoriteMenuApps.length ? layout.favoriteMenuApps : DEFAULT_MENU_FAVORITES).map((id) => appById(allApps, id)).filter((a): a is AppItem => Boolean(a)),
-    [allApps, layout.favoriteMenuApps]
+    () => (layout.favoriteMenuApps.length ? layout.favoriteMenuApps : DEFAULT_MENU_FAVORITES).map((id) => appById(allApps, id)).filter((a): a is AppItem => Boolean(a && !hiddenMenuAppSet.has(a.id))),
+    [allApps, layout.favoriteMenuApps, hiddenMenuAppSet]
   );
 
   const menuApps = useMemo(() => {
     const q = menuSearch.trim().toLowerCase();
-    const hidden = new Set(layout.hiddenMenuApps || []);
-    // Menu stays clean by default — dev/system apps only appear when you search for them.
-    const list = allApps.filter((a) => (hidden.has(a.id) ? Boolean(q) : true));
+    const list = allApps.filter((app) => !hiddenMenuAppSet.has(app.id));
     if (q) return list.filter((a) => `${a.name} ${a.originalName} ${a.description} ${a.category}`.toLowerCase().includes(q));
     if (menuCategory === "All") return list;
     if (menuCategory === "Favorites") return favoriteApps;
     return list.filter((a) => a.category === menuCategory);
-  }, [allApps, favoriteApps, menuCategory, menuSearch, layout.hiddenMenuApps]);
+  }, [allApps, favoriteApps, menuCategory, menuSearch, hiddenMenuAppSet]);
+
+  const launchpadApps = useMemo(() => {
+    const q = menuSearch.trim().toLowerCase();
+    const favorites = new Set(layout.favoriteMenuApps.length ? layout.favoriteMenuApps : DEFAULT_MENU_FAVORITES);
+    return allApps.filter((app) => {
+      const matchesQuery = !q || `${app.name} ${app.description} ${app.category}`.toLowerCase().includes(q);
+      const matchesCategory = appDrawerCategory === "All" || (appDrawerCategory === "Favorites" ? favorites.has(app.id) : appDrawerCategory === "Recent" ? recentAppIds.includes(app.id) : appDrawerCategory === "Hidden" ? hiddenMenuAppSet.has(app.id) : app.category === appDrawerCategory);
+      return matchesQuery && matchesCategory;
+    });
+  }, [allApps, appDrawerCategory, layout.favoriteMenuApps, menuSearch, recentAppIds, hiddenMenuAppSet]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem("omen_recent_apps_v1") || "[]");
+        if (Array.isArray(parsed)) setRecentAppIds(parsed.filter((id): id is string => typeof id === "string").slice(0, 12));
+      } catch { /* a malformed recents key does not affect app launching */ }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const showDayHud = hasExt("ext-desktop-day");
   const needsClock = isMac || showTopBar || showDayHud || hasApplet("clock") || locked || layout.widgets.some((w) => (w.kind === "clock" || w.kind === "day-cluster") && w.visible);
@@ -553,6 +568,14 @@ export function Desktop() {
   const open = useCallback(
     (app: AppItem, forceNew = false) => {
       closeOverlays();
+      try {
+        const stored = JSON.parse(localStorage.getItem("omen_recent_apps_v1") || "[]");
+        const next = [app.id, ...(Array.isArray(stored) ? stored.filter((id: unknown) => id !== app.id && typeof id === "string") : [])].slice(0, 12);
+        localStorage.setItem("omen_recent_apps_v1", JSON.stringify(next));
+        setRecentAppIds(next);
+      } catch {
+        setRecentAppIds((items) => [app.id, ...items.filter((id) => id !== app.id)].slice(0, 12));
+      }
       const existing = windowsRef.current.filter((w) => w.appId === app.id).sort((a, b) => b.z - a.z)[0];
       if (existing && !forceNew) {
         if (existing.workspace !== workspace) setWorkspace(existing.workspace);
@@ -836,6 +859,11 @@ export function Desktop() {
   };
 
   const toggleFavoriteMenu = (id: string) => updateLayout((cur) => ({ ...cur, favoriteMenuApps: cur.favoriteMenuApps.includes(id) ? cur.favoriteMenuApps.filter((x) => x !== id) : [...cur.favoriteMenuApps, id] }));
+  const toggleQuickMenuVisibility = (id: string) => {
+    const hiding = !hiddenMenuAppSet.has(id);
+    updateLayout((cur) => ({ ...cur, hiddenMenuApps: (cur.hiddenMenuApps || []).includes(id) ? cur.hiddenMenuApps.filter((x) => x !== id) : [...(cur.hiddenMenuApps || []), id] }));
+    notify(hiding ? "Hidden from quick menu · still available in All Apps" : "Restored to quick menu");
+  };
   const toggleWidget = (kind: DeskletKind) => updateLayout((cur) => ({ ...cur, widgets: cur.widgets.map((w) => (w.kind === kind ? { ...w, visible: !w.visible, x: Math.min(w.x, Math.max(40, innerWidth - 280)) } : w)) }));
   const toggleTurbo = () => {
     const next = !plugins.turboMode;
@@ -872,7 +900,6 @@ export function Desktop() {
   const menuLabel = plugins.menuLabel ?? "Menu";
   const menuBadge = (plugins.menuBadge || "").trim() || "✦";
   const osName = (plugins.osName || "").trim() || "Galaxy × Lumen";
-  const activeWpName = getWallpaper(state.wallpaper.id)?.name || state.wallpaper.remoteLabel || "Live Wallpaper";
   const magnifyOn = plugins.dockMagnify && hasExt("ext-dock-magnify") && !plugins.turboMode;
 
   const dockScale = (idx: number) => {
@@ -1462,12 +1489,14 @@ export function Desktop() {
                     </button>
                     <div className="mint-row-tools">
                       <button type="button" className="icon-btn" title={`Rename ${app.name}`} aria-label={`Rename ${app.name}`} onClick={() => { setMenuOpen(false); setRenamingApp({ id: app.id, name: app.name, description: app.description, original: app.originalName }); }}><Icon name="edit" size={11} /></button>
-                      <button type="button" className={`icon-btn ${isFav ? "active" : ""}`} title={isFav ? "Unpin" : "Pin"} aria-label={`Favorite ${app.name}`} onClick={() => toggleFavoriteMenu(app.id)}><Icon name="star" size={11} fill={isFav ? "currentColor" : "none"} /></button>
+                      <button type="button" className={`icon-btn ${isFav ? "active" : ""}`} title={isFav ? "Unpin" : "Pin"} aria-label={`${isFav ? "Unfavorite" : "Favorite"} ${app.name}`} onClick={() => toggleFavoriteMenu(app.id)}><Icon name="star" size={11} fill={isFav ? "currentColor" : "none"} /></button>
+                      <button type="button" className="icon-btn" title={`Hide ${app.name} from quick menu`} aria-label={`Hide ${app.name} from quick menu`} onClick={() => toggleQuickMenuVisibility(app.id)}><Icon name="eyeOff" size={11} /></button>
                     </div>
                   </div>
                 );
               })}
             </div>
+            {menuSearch && menuApps.length === 0 && <div className="mint-hidden-hint"><p>No visible apps match. Hidden apps can still be launched from All Apps.</p><button type="button" onClick={() => { setMenuOpen(false); setLaunchpadOpen(true); setAppDrawerCategory("Hidden"); setMenuSearch(""); }}>Manage hidden apps <Icon name="right" size={12}/></button></div>}
           </div>
 
           <footer className="mint-footer">
@@ -1482,21 +1511,17 @@ export function Desktop() {
         </section>
       )}
 
-      {/* Full-screen Launchpad / App Drawer (macOS + Lumen + Launchpad menuStyle) */}
+      {/* Full-screen All Apps panel: searchable, categorized, favorites/recent, grid/list. */}
       {launchpadOpen && (
-        <div className="launchpad-overlay" role="dialog" aria-modal="true" aria-label="Launchpad" onClick={(e) => { if (e.target === e.currentTarget) setLaunchpadOpen(false); }}>
-          <label className="search-box launchpad-search">
-            <Icon name="search" size={16} />
-            <input autoFocus value={menuSearch} onChange={(e) => setMenuSearch(e.target.value)} placeholder="Search apps…" aria-label="Search Launchpad" />
-          </label>
-          <div className="launchpad-grid">
-            {allApps.filter((a) => !menuSearch.trim() || `${a.name} ${a.category}`.toLowerCase().includes(menuSearch.toLowerCase())).map((app) => (
-              <button key={app.id} type="button" className="launchpad-item" onClick={() => open(app)}>
-                <AppGlyph app={app} size={58} squircle />
-                <span>{app.name}</span>
-              </button>
-            ))}
+        <div className="launchpad-overlay omen-all-apps" role="dialog" aria-modal="true" aria-label="All Apps" onClick={(e) => { if (e.target === e.currentTarget) setLaunchpadOpen(false); }}>
+          <header className="all-apps-header"><div><p className="eyebrow">Omen workspace</p><h2>All Apps</h2></div><button className="icon-btn" aria-label="Close All Apps" onClick={() => setLaunchpadOpen(false)}><Icon name="close" size={17}/></button></header>
+          <label className="search-box launchpad-search"><Icon name="search" size={16}/><input autoFocus value={menuSearch} onChange={(e) => setMenuSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setLaunchpadOpen(false); if (e.key === "Enter" && launchpadApps[0]) open(launchpadApps[0]); }} placeholder="Search apps and descriptions…" aria-label="Search all apps"/></label>
+          <div className="all-apps-controls"><nav className="all-apps-filters" aria-label="Filter apps">{(["All", "Favorites", "Recent", "Hidden", "Accessories", "System", "Internet", "Media", "Games", "Preferences", "Custom"] as const).map((filter) => <button key={filter} className={`pill ${appDrawerCategory === filter ? "active" : ""}`} aria-pressed={appDrawerCategory === filter} onClick={() => setAppDrawerCategory(filter)}>{filter === "All" ? "All Apps" : filter}</button>)}</nav><div className="all-apps-view" aria-label="App view"><button aria-pressed={appDrawerView === "grid"} className={appDrawerView === "grid" ? "active" : ""} onClick={() => setAppDrawerView("grid")} aria-label="Grid view"><Icon name="grid" size={15}/></button><button aria-pressed={appDrawerView === "list"} className={appDrawerView === "list" ? "active" : ""} onClick={() => setAppDrawerView("list")} aria-label="List view"><Icon name="layers" size={15}/></button></div></div>
+          <div className={`all-apps-grid ${appDrawerView}`}>
+            {launchpadApps.map((app) => { const isFav = (layout.favoriteMenuApps.length ? layout.favoriteMenuApps : DEFAULT_MENU_FAVORITES).includes(app.id); const isHidden = hiddenMenuAppSet.has(app.id); return <article key={app.id} className="all-app-tile"><button type="button" className="all-app-launch" onClick={() => open(app)}><AppGlyph app={app} size={appDrawerView === "grid" ? 50 : 34} squircle/><span className="all-app-copy"><strong>{app.name}</strong><small>{app.description}</small></span></button><button className={`all-app-favorite ${isFav ? "active" : ""}`} aria-label={`${isFav ? "Unfavorite" : "Favorite"} ${app.name}`} aria-pressed={isFav} onClick={() => toggleFavoriteMenu(app.id)}><Icon name="star" size={14} fill={isFav ? "currentColor" : "none"}/></button><button type="button" className={`all-app-visibility ${isHidden ? "is-hidden" : ""}`} aria-label={`${isHidden ? "Show in" : "Hide from"} quick menu: ${app.name}`} title={`${isHidden ? "Restore to" : "Hide from"} quick menu; app stays in All Apps`} aria-pressed={!isHidden} onClick={() => toggleQuickMenuVisibility(app.id)}><Icon name={isHidden ? "eyeOff" : "eye"} size={14}/></button></article>; })}
+            {launchpadApps.length === 0 && <div className="all-apps-empty"><Icon name={appDrawerCategory === "Recent" ? "clock" : appDrawerCategory === "Hidden" ? "eyeOff" : "search"} size={24}/><strong>{appDrawerCategory === "Recent" && recentAppIds.length === 0 ? "No recently opened apps" : appDrawerCategory === "Hidden" ? "No apps hidden from the quick menu" : "No apps match this filter"}</strong><span>{appDrawerCategory === "Recent" ? "Launch an app and it will appear here." : appDrawerCategory === "Hidden" ? "Apps hidden from the side list remain available in All Apps." : "Try another search or category."}</span></div>}
           </div>
+          <footer className="all-apps-footer">{launchpadApps.length} {launchpadApps.length === 1 ? "app" : "apps"} · Open apps are remembered on this device</footer>
         </div>
       )}
 
@@ -1644,6 +1669,7 @@ export function Desktop() {
               <button role="menuitem" onClick={() => open(contextTarget, true)}><Icon name="plus" size={14} />New Window</button>
               <button role="menuitem" onClick={() => { setRenamingApp({ id: contextTarget.id, name: contextTarget.name, description: contextTarget.description, original: contextTarget.originalName }); setContext(null); }}><Icon name="edit" size={14} />Rename App</button>
               <button role="menuitem" onClick={() => { toggleFavoriteMenu(contextTarget.id); setContext(null); }}><Icon name="star" size={14} />{layout.favoriteMenuApps.includes(contextTarget.id) ? "Unpin Favorite" : "Pin to Favorites"}</button>
+              <button role="menuitem" onClick={() => { toggleQuickMenuVisibility(contextTarget.id); setContext(null); }}><Icon name={hiddenMenuAppSet.has(contextTarget.id) ? "eye" : "eyeOff"} size={14} />{hiddenMenuAppSet.has(contextTarget.id) ? "Show in Quick Menu" : "Hide from Quick Menu"}</button>
               {contextTarget.storeApp && <button role="menuitem" className="danger" onClick={() => { uninstallStoreApp(contextTarget.id); setContext(null); notify(`Uninstalled ${contextTarget.name}`); }}><Icon name="trash" size={14} />Uninstall</button>}
               {contextTarget.custom && <button role="menuitem" className="danger" onClick={() => { removeCustomApp(contextTarget.id); setContext(null); notify("Deleted custom app"); }}><Icon name="trash" size={14} />Delete App</button>}
             </>
@@ -1737,17 +1763,6 @@ export function Desktop() {
         </div>
       )}
 
-      {/* Quick Boot Splash over last wallpaper */}
-      {bootOverlay && (
-        <div className={`os-boot-overlay ${bootFading ? "is-fading" : ""}`} onClick={() => setBootOverlay(false)} aria-hidden="true">
-          <div className="fusion-reactor small"><span className="reactor-ring ring-outer" /><span className="reactor-ring ring-mid" /><span className="reactor-core">{badgeOrIcon(menuBadge)}</span></div>
-          <strong>{osName}</strong>
-          <small>{activeWpName}</small>
-          <span className="loading-line" style={{ width: 150 }} />
-        </div>
-      )}
     </main>
   );
 }
-
-function badgeOrIcon(b: string) { return b || "✦"; }

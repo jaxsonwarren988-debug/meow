@@ -1,0 +1,16 @@
+[package]
+name = "omen-text-diff"
+version = "0.1.0"
+edition = "2021"
+description = "A bounded-memory unified line diff engine for Omen's local Text Diff Lab"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

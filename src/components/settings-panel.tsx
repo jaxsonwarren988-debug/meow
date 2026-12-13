@@ -8,7 +8,6 @@ import {
   DEFAULT_PLUGINS,
   DESKTOP_PROFILES,
   type BootSpeed,
-  type BootStyle,
   type DesktopStyle,
   type LockStyle,
   type PluginPreferences,
@@ -530,17 +529,7 @@ export function SettingsPanel({ initialTab = "style" }: { initialTab?: string })
                 </div>
                 <section className="settings-group">
                   <div className="settings-row">
-                    <div><h3>Boot Animation Style</h3><p>Fusion (Galaxy × Lumen), Lumen Warp, macOS, or Linux Mint.</p></div>
-                    <div className="segmented-control">
-                      {(["fusion", "lumen", "macos", "mint"] as BootStyle[]).map((bs) => (
-                        <button key={bs} type="button" className={plugins.bootStyle === bs ? "selected" : ""} onClick={() => patchPlugins({ bootStyle: bs })} style={{ textTransform: "capitalize" }}>
-                          {bs === "macos" ? "macOS" : bs}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="settings-row">
-                    <div><h3>Boot Speed</h3><p>How long the startup sequence plays.</p></div>
+                    <div><h3>Auto-launch timing</h3><p>Controls only the optional auto-launch pause. Launch buttons open instantly.</p></div>
                     <div className="segmented-control">
                       {(["fast", "normal", "cinematic"] as BootSpeed[]).map((sp) => (
                         <button key={sp} type="button" className={plugins.bootSpeed === sp ? "selected" : ""} onClick={() => patchPlugins({ bootSpeed: sp })} style={{ textTransform: "capitalize" }}>
@@ -554,19 +543,15 @@ export function SettingsPanel({ initialTab = "style" }: { initialTab?: string })
                     <PreferenceSwitch checked={plugins.bootSound} label="Boot sound" onChange={() => patchPlugins({ bootSound: !plugins.bootSound })} />
                   </div>
                   <div className="settings-row">
-                    <div><h3>Auto-Enter Desktop</h3><p>Jump straight into the desktop when the boot bar reaches 100%.</p></div>
+                    <div><h3>Auto-launch desktop</h3><p>Open the desktop after the intro animation. Launch buttons remain available immediately.</p></div>
                     <PreferenceSwitch checked={plugins.autoBootDesktop} label="Auto-boot desktop" onChange={() => patchPlugins({ autoBootDesktop: !plugins.autoBootDesktop })} />
                   </div>
                   <div className="settings-row">
-                    <div><h3>Show `[ OK ]` Boot Logs</h3><p>Display Linux-style initialization lines during boot.</p></div>
-                    <PreferenceSwitch checked={plugins.showBootLogs} label="Show boot logs" onChange={() => patchPlugins({ showBootLogs: !plugins.showBootLogs })} />
-                  </div>
-                  <div className="settings-row">
-                    <div><h3>Quick Splash on /os</h3><p>Show a brief fade-in splash over your last wallpaper once per session.</p></div>
+                    <div><h3>Cinematic landing screen</h3><p>Show the animated wallpaper-aware intro at /. Turn off to open the desktop directly.</p></div>
                     <PreferenceSwitch checked={plugins.showBootSplash} label="Show desktop splash" onChange={() => patchPlugins({ showBootSplash: !plugins.showBootSplash })} />
                   </div>
                   <div className="settings-row">
-                    <div><h3>Boot Greeting</h3><p>Shown right as boot completes.</p></div>
+                    <div><h3>Landing greeting</h3><p>Optional personal line on the cinematic intro.</p></div>
                     <input className="text-input" style={{ maxWidth: 240 }} value={plugins.bootGreeting} onChange={(e) => patchPlugins({ bootGreeting: e.target.value })} />
                   </div>
                 </section>

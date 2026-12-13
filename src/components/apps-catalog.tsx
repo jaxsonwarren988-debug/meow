@@ -7,18 +7,21 @@ import { safeResource } from "@/lib/connections";
 import { useGalaxy } from "./galaxy-provider";
 import { Icon } from "./icons";
 import { SiteHeader } from "./site-header";
+import { GitHubProjectShelf } from "./github-project-shelf";
 
 interface UnifiedApp extends StoreApp {
   isCustom?: boolean;
   displayName: string;
   displayDesc: string;
   installed: boolean;
+  builtin: boolean;
 }
 
 export function AppsCatalog() {
   const router = useRouter();
   const {
     state,
+    update,
     addCustomApp,
     removeCustomApp,
     installStoreApp,
@@ -30,12 +33,14 @@ export function AppsCatalog() {
 
   const [category, setCategory] = useState<StoreCategory>("All");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"featured" | "az">("featured");
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState({ name: "", url: "", description: "", genre: "Internet", icon: "", color: "#86efac" });
   const [formErr, setFormErr] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string; description: string; original: string } | null>(null);
 
   const installedIds = useMemo(() => new Set(state.installedStoreApps || []), [state.installedStoreApps]);
+  const savedIds = useMemo(() => new Set(state.savedStoreApps || []), [state.savedStoreApps]);
   const overrides = useMemo(() => state.customAppNames || {}, [state.customAppNames]);
 
   const allApps = useMemo<UnifiedApp[]>(() => {
@@ -46,6 +51,7 @@ export function AppsCatalog() {
         displayName: ov?.name || app.name,
         displayDesc: ov?.description !== undefined ? ov.description : app.description,
         installed: Boolean(app.builtin || installedIds.has(app.id)),
+        builtin: Boolean(app.builtin),
       };
     });
     const customList: UnifiedApp[] = (state.customApps || []).map((c) => {
@@ -65,6 +71,7 @@ export function AppsCatalog() {
         displayName: ov?.name || c.name,
         displayDesc: ov?.description !== undefined ? ov.description : (c.description || c.url),
         installed: true,
+        builtin: false,
       };
     });
     return [...customList, ...storeList];
@@ -72,15 +79,19 @@ export function AppsCatalog() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return allApps.filter((app) => {
-      if (category === "Installed" && !app.installed) return false;
-      if (category !== "All" && category !== "Installed" && app.category !== category) return false;
+    const matches = allApps.filter((app) => {
+      if (category === "Installed" && (!app.installed || app.builtin)) return false;
+      if (category === "Saved" && !savedIds.has(app.id)) return false;
+      if (category !== "All" && category !== "Installed" && category !== "Saved" && app.category !== category) return false;
       if (!q) return true;
       return `${app.displayName} ${app.name} ${app.displayDesc} ${app.category} ${app.tag || ""}`.toLowerCase().includes(q);
     });
-  }, [allApps, category, query]);
+    return matches.sort((a, b) => sort === "az" ? a.displayName.localeCompare(b.displayName) : Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || a.displayName.localeCompare(b.displayName));
+  }, [allApps, category, query, savedIds, sort]);
 
-  const installedCount = allApps.filter((a) => a.installed).length;
+  const installedCount = allApps.filter((a) => a.installed && !a.builtin).length;
+  const savedCount = savedIds.size;
+  const toggleSaved = (id: string) => update((current) => ({ ...current, savedStoreApps: savedIds.has(id) ? current.savedStoreApps.filter((saved) => saved !== id) : [...current.savedStoreApps, id].slice(-300) }));
 
   const openApp = (app: UnifiedApp) => {
     logLaunch(app.displayName, app.url, "direct");
@@ -125,7 +136,7 @@ export function AppsCatalog() {
           <div>
             <h1>App Store</h1>
             <p className="page-subtitle">
-              Install web apps straight into your Linux Mint Menu, rename anything, or add your own custom apps. ({installedCount} in Menu)
+              Built-in Omen apps open here; Pin web shortcuts into your app menu or add your own website links. No Linux packages are installed. ({installedCount} available in Menu)
             </p>
           </div>
           <div className="wp-head-actions">
@@ -146,10 +157,14 @@ export function AppsCatalog() {
                 className={`cat-chip ${category === cat ? "active" : ""}`}
                 onClick={() => setCategory(cat)}
               >
-                {cat === "Installed" ? `Installed (${installedCount})` : cat}
+                {cat === "Installed" ? `In Menu (${installedCount})` : cat === "Saved" ? `Saved (${savedCount})` : cat}
               </button>
             ))}
           </div>
+          <select className="text-input store-sort" aria-label="Sort apps" value={sort} onChange={(event) => setSort(event.target.value as "featured" | "az")}>
+            <option value="featured">Featured first</option>
+            <option value="az">Name A–Z</option>
+          </select>
           <label className="search-box compact-search">
             <Icon name="search" size={14} />
             <input
@@ -164,7 +179,7 @@ export function AppsCatalog() {
 
         <div className="store-grid" role="list">
           {filtered.map((app) => (
-            <article key={app.id} className={`store-card surface ${app.installed ? "is-installed" : ""}`} role="listitem">
+            <article key={app.id} className={`store-card surface ${app.installed ? "is-in-menu" : ""}`} role="listitem">
               <div className="store-card-top">
                 <div className="store-icon-wrap" style={{ background: `color-mix(in srgb, ${app.color} 18%, rgba(15,23,42,.8))`, borderColor: `color-mix(in srgb, ${app.color} 42%, transparent)`, color: app.color }}>
                   {app.image ? (
@@ -185,7 +200,9 @@ export function AppsCatalog() {
                     {app.tag && <span className="store-tag">{app.tag}</span>}
                   </div>
                   <small>{app.category}</small>
+                  <small className="store-origin">{app.builtin ? "Built into Omen" : app.isCustom ? "Custom website" : "Website"} · {app.url.startsWith("/") ? "Local route" : new URL(app.url).hostname}</small>
                 </div>
+                <button type="button" className={`icon-btn store-save-button ${savedIds.has(app.id) ? "saved" : ""}`} style={{ width: 28, height: 28 }} aria-label={savedIds.has(app.id) ? `Remove ${app.displayName} from saved items` : `Save ${app.displayName}`} aria-pressed={savedIds.has(app.id)} title={savedIds.has(app.id) ? "Remove from saved items" : "Save item"} onClick={() => toggleSaved(app.id)}><Icon name="star" size={12} fill={savedIds.has(app.id) ? "currentColor" : "none"}/></button>
                 <button
                   type="button"
                   className="icon-btn"
@@ -222,9 +239,9 @@ export function AppsCatalog() {
                     <button
                       type="button"
                       className="btn"
-                      onClick={() => { uninstallStoreApp(app.id); notify(`Removed "${app.displayName}" from Menu`); }}
+                      onClick={() => { uninstallStoreApp(app.id); notify(`Removed "${app.displayName}" shortcut from Menu`); }}
                     >
-                      Uninstall
+                      Remove shortcut
                     </button>
                   </>
                 ) : (
@@ -232,9 +249,9 @@ export function AppsCatalog() {
                     <button
                       type="button"
                       className="btn primary"
-                      onClick={() => { installStoreApp(app.id); notify(`Installed "${app.displayName}" to Menu!`); }}
+                      onClick={() => { installStoreApp(app.id); notify(`Pinned "${app.displayName}" shortcut to Menu`); }}
                     >
-                      <Icon name="plus" size={13} /> Install
+                      <Icon name="plus" size={13} /> Pin to Menu
                     </button>
                     <button type="button" className="btn" onClick={() => openApp(app)}>Open</button>
                   </>
@@ -251,6 +268,8 @@ export function AppsCatalog() {
             <p>Try a different search or click <strong>Add Custom App</strong> to add any website to your Menu.</p>
           </div>
         )}
+
+        <GitHubProjectShelf />
       </main>
 
       {/* Add Custom App Modal */}
