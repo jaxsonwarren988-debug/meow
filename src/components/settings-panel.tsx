@@ -58,7 +58,7 @@ const BACKUP_LOCAL_KEYS = new Set([
   "omen_tasks_v1", "omen_tasks_v1_backup", "galaxy_vfs_v1", "galaxy_webterm_history_v1",
   "omen_plugins_v1", "omen_first_party_plugins_v1", "omen_recent_apps_v1",
 ]);
-const isBackupLocalKey = (key: string) => BACKUP_LOCAL_KEYS.has(key) || /^omen_workspace_v1_(notes|tasks|clock|calculator|json|markdown|diff)(?:_backup)?$/.test(key);
+const isBackupLocalKey = (key: string) => BACKUP_LOCAL_KEYS.has(key) || /^omen_workspace_v1_(notes|tasks|clock|calculator|json|markdown|diff)(?:_backup)?$/.test(key) || /^sglr\.best\.[a-z0-9-]{1,40}$/.test(key);
 
 const STYLE_CARDS: Array<{
   id: DesktopStyle;
@@ -284,7 +284,7 @@ export function SettingsPanel({ initialTab = "style" }: { initialTab?: string })
         throw new Error();
       }
       const localEntries = parsed.localData && typeof parsed.localData === "object" && !Array.isArray(parsed.localData)
-        ? Object.entries(parsed.localData as Record<string, unknown>).filter((entry): entry is [string, string] => isBackupLocalKey(entry[0]) && typeof entry[1] === "string")
+        ? Object.entries(parsed.localData as Record<string, unknown>).filter((entry): entry is [string, string] => isBackupLocalKey(entry[0]) && typeof entry[1] === "string" && (!entry[0].startsWith("sglr.best.") || /^\d{1,12}$/.test(entry[1])))
         : [];
       const totalBytes = localEntries.reduce((total, [, value]) => total + value.length, 0);
       if (localEntries.some(([, value]) => value.length > 5_000_000) || totalBytes > 20_000_000) throw new Error("Backup app data is too large.");

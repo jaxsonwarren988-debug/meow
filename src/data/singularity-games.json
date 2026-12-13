@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "catalogId": "singularity-arcade",
+  "displayName": "Singularity Arcade",
+  "source": "https://github.com/jaxsonwarren988-debug/singularity",
+  "sourceCommit": "134bf1c8d9f4f3bcd85421b2e25263bde5dd643b",
+  "sourceSite": "https://tinyurl.com/opiumdotbest",
+  "licenseStatus": "No LICENSE/COPYING file was present in the inspected upstream repository tree. Included at the user's request and stated ownership; provenance is shown in the UI.",
+  "games": [
+    { "id": "g-slope3d", "name": "Slope 3D: Hyper Run", "category": "Arcade", "tag": "3D endless runner", "accent": "#39ff88", "description": "A perspective neon downhill ball runner with ramps, boosts, moving hazards, and selectable skins.", "module": "modern", "exportName": "GSlope3D", "controls": "Arrow keys or A and D; pointer/touch steering." },
+    { "id": "g-gdash", "name": "Geometry Dash: Neon Pulse", "category": "Arcade", "tag": "Rhythm platformer", "accent": "#00d9eb", "description": "A timing platformer with cube and ship sections, portals, checkpoints, and three synth levels.", "module": "modern", "exportName": "GGeometryDash", "controls": "Space, W, up arrow, or pointer/touch to jump." },
+    { "id": "g-survivors", "name": "Void Survivors", "category": "Arcade", "tag": "Survival roguelite", "accent": "#e57fb4", "description": "Survive escalating enemy waves with automatic attacks, upgrades, and experience pickups.", "module": "modern", "exportName": "GVoidSurvivors", "controls": "Arrow keys or WASD to move." },
+    { "id": "g-doom3d", "name": "Cyber Doom 3D", "category": "Arcade", "tag": "Raycast shooter", "accent": "#e55568", "description": "A self-contained raycast arena shooter with enemy drones and a plasma weapon.", "module": "modern", "exportName": "GCyberDoom", "controls": "WASD to move; left/right arrows or Q/E to aim; click or Space to fire." },
+    { "id": "g-tetris", "name": "Tetris Effect: Overdrive", "category": "Puzzle", "tag": "Block puzzle", "accent": "#aa95e8", "description": "A seven-bag block puzzle with ghost piece, hold queue, next preview, and hard drop.", "module": "native", "exportName": "GTetrisEffect", "controls": "Arrow keys to move/rotate; Space to hard drop; C to hold." },
+    { "id": "g-jetpack", "name": "Jetpack Overdrive", "category": "Arcade", "tag": "Action runner", "accent": "#e99856", "description": "A side-scrolling jetpack runner with obstacles, homing missiles, and coins.", "module": "native", "exportName": "GJetpack", "controls": "Hold Space, W, or pointer/touch to rise." },
+    { "id": "g-slash", "name": "Cyber Slash", "category": "Arcade", "tag": "Blade arcade", "accent": "#66bfd0", "description": "Slice flying energy cores and avoid volatile mines using mouse or touch gestures.", "module": "native", "exportName": "GCyberSlash", "controls": "Drag or swipe through targets; avoid mines." },
+    { "id": "g-2048", "name": "2048: Quantum Edition", "category": "Puzzle", "tag": "Number puzzle", "accent": "#d9b955", "description": "A keyboard- and touch-friendly number merge puzzle with undo and saved high scores.", "module": "native", "exportName": "G2048", "controls": "Arrow keys or on-screen directional buttons." },
+    { "id": "g-drift", "name": "Neon Drift", "category": "Racing", "tag": "Synthwave racer", "accent": "#e95196", "description": "A pseudo-3D highway racer with banking curves, traffic, and rechargeable nitro.", "module": "extra", "exportName": "GNeonDrift", "controls": "Left/right arrows or A/D to steer; Shift/Space to boost; down arrow/S to slow." },
+    { "id": "g-stack", "name": "Stack Tower", "category": "Arcade", "tag": "Precision timing", "accent": "#4bbba2", "description": "Drop moving blocks accurately to build the tallest tower you can.", "module": "extra", "exportName": "GStackTower", "controls": "Space, click, or tap to drop each block." },
+    { "id": "g-mines", "name": "Minesweeper Neo", "category": "Puzzle", "tag": "Logic", "accent": "#8b9aa7", "description": "A timed minefield with reveal, flag, and flood-fill controls.", "module": "extra", "exportName": "GMinesweeper", "controls": "Click/tap to reveal; right-click or flag control to mark." },
+    { "id": "g-cipher", "name": "Word Cipher", "category": "Puzzle", "tag": "Word deduction", "accent": "#91bb34", "description": "Deduce a five-letter word in six attempts with remembered letter hints.", "module": "extra", "exportName": "GWordCipher", "controls": "Type a five-letter word and press Enter." }
+  ]
+}

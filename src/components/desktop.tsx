@@ -26,7 +26,7 @@ import { useGalaxy } from "./galaxy-provider";
 import { LuxAvatar, LuxName } from "./lux-avatar";
 import { Icon, type IconName } from "./icons";
 
-type AppCategory = "Internet" | "Media" | "Games" | "System" | "Accessories" | "Preferences" | "Custom";
+type AppCategory = "Internet" | "Media" | "Games" | "System" | "Accessories" | "Preferences" | "Plugins" | "Discover" | "Security Tools" | "Custom";
 
 interface AppItem {
   id: string;
@@ -74,11 +74,12 @@ const BUILTIN_APPS: Array<Omit<AppItem, "originalName">> = [
   { id: "shop", name: "Lux Shop", url: "/shop", icon: "", glyph: "gift", glyphColor: "#facc15", description: "Daily Lux, promo codes, avatar crowns & aura rings", category: "Preferences" },
   { id: "weather", name: "Weather", url: "/weather", icon: "", glyph: "cloud", glyphColor: "#38bdf8", description: "Live city weather, hourly curve & 7-day forecast", category: "Accessories" },
   { id: "books", name: "Game Library", url: "/books", icon: "/assets/icons/books.png", glyph: "game", glyphColor: "#c084fc", description: "555 games and interactive experiences", category: "Games" },
+  { id: "singularity-arcade", name: "Singularity Arcade", url: "/books", icon: "", glyph: "gamepad", glyphColor: "#8de0c6", description: "12 integrated canvas games from your Singularity source", category: "Games" },
   { id: "terminal", name: "Terminal", url: "/terminal", icon: "", glyph: "terminal", glyphColor: "#4ade80", description: "Sandboxed Linux shell (xterm.js + local VFS)", category: "System" },
   { id: "files", name: "Files", url: "/files", icon: "", glyph: "folder", glyphColor: "#fbbf24", description: "Virtual file explorer synced with Terminal", category: "Accessories" },
   { id: "wallpapers", name: "Wallpapers", url: "/wallpapers", icon: "", glyph: "image", glyphColor: "#f472b6", description: "DesktopHut live, Lumen gradients & 4K gallery", category: "Preferences" },
   { id: "apps", name: "App Store", url: "/apps", icon: "/assets/icons/apps.png", glyph: "download", glyphColor: "#818cf8", description: "Browse apps and pin website shortcuts to your Menu", category: "Internet" },
-  { id: "plugins", name: "Plugins & Tweaks", url: "/plugins", icon: "", glyph: "puzzle", glyphColor: "#86efac", description: "GitHub spices, FPS tweaks, applets & naming", category: "Preferences" },
+  { id: "plugins", name: "Plugins & Tweaks", url: "/plugins", icon: "", glyph: "puzzle", glyphColor: "#86efac", description: "Bundled plugins, permission settings, FPS tweaks & applets", category: "Plugins" },
   { id: "tools", name: "Utilities", url: "/tools", icon: "", glyph: "wrench", glyphColor: "#38bdf8", description: "Calculator, Pomodoro, notes, monitor & converter", category: "Accessories" },
   { id: "obsidian-vault", name: "Obsidian Vault", url: "/obsidian", icon: "", glyph: "note", glyphColor: "#b79cff", description: "Edit Markdown in a folder you explicitly select; local-only vault access", category: "Accessories" },
   { id: "notes", name: "Notes", url: "/notes", icon: "", glyph: "note", glyphColor: "#9dd7c8", description: "Create, search, tag, and automatically save local notes", category: "Accessories" },
@@ -89,10 +90,10 @@ const BUILTIN_APPS: Array<Omit<AppItem, "originalName">> = [
   { id: "markdown", name: "Markdown Editor", url: "/markdown", icon: "", glyph: "edit", glyphColor: "#b6a9dc", description: "Write Markdown with an escaped, safe preview and autosave", category: "Accessories" },
   { id: "text-diff", name: "Text Diff Lab", url: "/diff", icon: "", glyph: "code", glyphColor: "#8dd2c0", description: "Compare text locally in a worker with a Rust/WASM engine when built", category: "Accessories" },
   { id: "settings", name: "Settings", url: "/settings", icon: "/assets/icons/settings.png", glyph: "settings", glyphColor: "#94a3b8", description: "OS style, macOS mode, boot, dock, themes & backups", category: "Preferences" },
-  { id: "network", name: "Network & Security", url: "/network", icon: "", glyph: "shield", glyphColor: "#4ade80", description: "DNS, URL inspection & local .pcap analyzer", category: "System", defaultOnDesktop: true },
+  { id: "network", name: "Network & Security", url: "/network", icon: "", glyph: "shield", glyphColor: "#4ade80", description: "DNS, URL inspection & local .pcap analyzer", category: "Security Tools", defaultOnDesktop: true },
   { id: "planner", name: "Calendar & Tasks", url: "/planner", icon: "", glyph: "clock", glyphColor: "#7dd3fc", description: "Plan tasks and jot notes in the sandboxed filesystem", category: "Accessories", defaultOnDesktop: true },
   { id: "devtools", name: "Developer Tools", url: "/dev", icon: "", glyph: "code", glyphColor: "#facc15", description: "JSON formatter, diff viewer & storage info", category: "Accessories", defaultOnDesktop: true },
-  { id: "github-discovery", name: "Open Source Projects", url: "/apps#open-source-projects", icon: "", glyph: "code", glyphColor: "#b59aff", description: "Explore Rust, Linux, WASM & creative coding projects on the website", category: "Accessories" },
+  { id: "github-discovery", name: "Open Source Projects", url: "/apps#open-source-projects", icon: "", glyph: "code", glyphColor: "#b59aff", description: "Explore public source repositories inside the App Store", category: "Discover" },
   { id: "browser-dev-toolkit", name: "Browser Dev Toolkit", url: "/devtools", icon: "", glyph: "wrench", glyphColor: "#60d9ba", description: "CIDR, text hashes, Base64 & header parser", category: "Accessories" },
   { id: "plugincatalog", name: "Plugin Catalog", url: "/plugins/catalog", icon: "", glyph: "puzzle", glyphColor: "#c084fc", description: "Permission-gated local plugin catalog with sandboxed previews", category: "Preferences", defaultOnDesktop: true },
   { id: "paint", name: "Paint", url: "/paint", icon: "", glyph: "palette", glyphColor: "#f472b6", description: "Native canvas painting app — export PNGs", category: "Accessories" },
@@ -113,13 +114,16 @@ const MINT_CATEGORIES: Array<{ id: "All" | "Favorites" | AppCategory; label: str
   { id: "Internet", label: "Internet", icon: "globe" },
   { id: "Media", label: "Sound & Video", icon: "music" },
   { id: "Games", label: "Games", icon: "game" },
+  { id: "Plugins", label: "Plugins", icon: "puzzle" },
+  { id: "Discover", label: "Discover", icon: "code" },
+  { id: "Security Tools", label: "Security Tools", icon: "shield" },
   { id: "Accessories", label: "Accessories", icon: "wrench" },
   { id: "System", label: "Administration", icon: "terminal" },
   { id: "Preferences", label: "Preferences", icon: "palette" },
   { id: "Custom", label: "Custom", icon: "plus" },
 ];
 
-const VALID_CATS = new Set<AppCategory>(["Internet", "Media", "Games", "System", "Accessories", "Preferences", "Custom"]);
+const VALID_CATS = new Set<AppCategory>(["Internet", "Media", "Games", "System", "Accessories", "Preferences", "Plugins", "Discover", "Security Tools", "Custom"]);
 
 const AMBIENT_TRACKS = [
   { name: "Sakura Drift", artist: "Lumify · Ambient", src: "/audio/drift.mp3", art: "/wallpapers/sakura-observatory-thumb.webp" },
@@ -1516,7 +1520,7 @@ export function Desktop() {
         <div className="launchpad-overlay omen-all-apps" role="dialog" aria-modal="true" aria-label="All Apps" onClick={(e) => { if (e.target === e.currentTarget) setLaunchpadOpen(false); }}>
           <header className="all-apps-header"><div><p className="eyebrow">Omen workspace</p><h2>All Apps</h2></div><button className="icon-btn" aria-label="Close All Apps" onClick={() => setLaunchpadOpen(false)}><Icon name="close" size={17}/></button></header>
           <label className="search-box launchpad-search"><Icon name="search" size={16}/><input autoFocus value={menuSearch} onChange={(e) => setMenuSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setLaunchpadOpen(false); if (e.key === "Enter" && launchpadApps[0]) open(launchpadApps[0]); }} placeholder="Search apps and descriptions…" aria-label="Search all apps"/></label>
-          <div className="all-apps-controls"><nav className="all-apps-filters" aria-label="Filter apps">{(["All", "Favorites", "Recent", "Hidden", "Accessories", "System", "Internet", "Media", "Games", "Preferences", "Custom"] as const).map((filter) => <button key={filter} className={`pill ${appDrawerCategory === filter ? "active" : ""}`} aria-pressed={appDrawerCategory === filter} onClick={() => setAppDrawerCategory(filter)}>{filter === "All" ? "All Apps" : filter}</button>)}</nav><div className="all-apps-view" aria-label="App view"><button aria-pressed={appDrawerView === "grid"} className={appDrawerView === "grid" ? "active" : ""} onClick={() => setAppDrawerView("grid")} aria-label="Grid view"><Icon name="grid" size={15}/></button><button aria-pressed={appDrawerView === "list"} className={appDrawerView === "list" ? "active" : ""} onClick={() => setAppDrawerView("list")} aria-label="List view"><Icon name="layers" size={15}/></button></div></div>
+          <div className="all-apps-controls"><nav className="all-apps-filters" aria-label="Filter apps">{(["All", "Favorites", "Recent", "Hidden", "Internet", "Media", "Games", "Plugins", "Discover", "Security Tools", "Accessories", "System", "Preferences", "Custom"] as const).map((filter) => <button key={filter} className={`pill ${appDrawerCategory === filter ? "active" : ""}`} aria-pressed={appDrawerCategory === filter} onClick={() => setAppDrawerCategory(filter)}>{filter === "All" ? "All Apps" : filter}</button>)}</nav><div className="all-apps-view" aria-label="App view"><button aria-pressed={appDrawerView === "grid"} className={appDrawerView === "grid" ? "active" : ""} onClick={() => setAppDrawerView("grid")} aria-label="Grid view"><Icon name="grid" size={15}/></button><button aria-pressed={appDrawerView === "list"} className={appDrawerView === "list" ? "active" : ""} onClick={() => setAppDrawerView("list")} aria-label="List view"><Icon name="layers" size={15}/></button></div></div>
           <div className={`all-apps-grid ${appDrawerView}`}>
             {launchpadApps.map((app) => { const isFav = (layout.favoriteMenuApps.length ? layout.favoriteMenuApps : DEFAULT_MENU_FAVORITES).includes(app.id); const isHidden = hiddenMenuAppSet.has(app.id); return <article key={app.id} className="all-app-tile"><button type="button" className="all-app-launch" onClick={() => open(app)}><AppGlyph app={app} size={appDrawerView === "grid" ? 50 : 34} squircle/><span className="all-app-copy"><strong>{app.name}</strong><small>{app.description}</small></span></button><button className={`all-app-favorite ${isFav ? "active" : ""}`} aria-label={`${isFav ? "Unfavorite" : "Favorite"} ${app.name}`} aria-pressed={isFav} onClick={() => toggleFavoriteMenu(app.id)}><Icon name="star" size={14} fill={isFav ? "currentColor" : "none"}/></button><button type="button" className={`all-app-visibility ${isHidden ? "is-hidden" : ""}`} aria-label={`${isHidden ? "Show in" : "Hide from"} quick menu: ${app.name}`} title={`${isHidden ? "Restore to" : "Hide from"} quick menu; app stays in All Apps`} aria-pressed={!isHidden} onClick={() => toggleQuickMenuVisibility(app.id)}><Icon name={isHidden ? "eyeOff" : "eye"} size={14}/></button></article>; })}
             {launchpadApps.length === 0 && <div className="all-apps-empty"><Icon name={appDrawerCategory === "Recent" ? "clock" : appDrawerCategory === "Hidden" ? "eyeOff" : "search"} size={24}/><strong>{appDrawerCategory === "Recent" && recentAppIds.length === 0 ? "No recently opened apps" : appDrawerCategory === "Hidden" ? "No apps hidden from the quick menu" : "No apps match this filter"}</strong><span>{appDrawerCategory === "Recent" ? "Launch an app and it will appear here." : appDrawerCategory === "Hidden" ? "Apps hidden from the side list remain available in All Apps." : "Try another search or category."}</span></div>}

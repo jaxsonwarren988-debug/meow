@@ -6,6 +6,7 @@ import { useGalaxy } from "./galaxy-provider";
 import { AppErrorBoundary } from "./error-boundary";
 import { Icon } from "./icons";
 import { SiteHeader } from "./site-header";
+import { SingularityGamesCatalog } from "./singularity-games-catalog.jsx";
 
 const SOURCE = "/g"; // local proxy — hides the upstream game origin completely
 const PAGE_SIZE = 24; // smaller initial page for a fast first paint on large libraries
@@ -84,6 +85,7 @@ export function BooksCatalog() {
     <>
       <SiteHeader/>
       <main className="page page-wide">
+        <SingularityGamesCatalog />
         <div className="catalog-toolbar"><div><p className="eyebrow"><Icon name="book" size={13}/> The complete collection</p><h1 className="page-heading">All Books</h1><p className="page-subtitle">{games.length || "…"} games and interactive experiences, ready to play.</p></div><button className="btn" onClick={randomGame} disabled={!games.length}><Icon name="shuffle" size={16}/> Open a random game</button></div>
         <div className="catalog-toolbar">
           <label className="search-box"><Icon name="search" size={17}/><input value={query} onChange={(e) => { setQuery(e.target.value); setVisible(PAGE_SIZE); }} placeholder="Search Books or Tags" autoComplete="off"/></label>

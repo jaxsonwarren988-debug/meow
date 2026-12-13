@@ -11,6 +11,7 @@ import "./v11-fusion.css";
 import "./v12-omen.css";
 import "./v13-workspace.css";
 import "./v14-cinematic.css";
+import "./singularity-arcade.css";
 
 export const metadata: Metadata = {
   title: "Omen — Galaxy × Lumen Fusion OS",
