@@ -152,6 +152,7 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persistRef = useRef<(explicitState?: GalaxyState, force?: boolean) => Promise<void>>(async () => {});
+  const storagePersistenceRequested = useRef(false);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -208,6 +209,12 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     persistRef.current = persist;
   }, [persist]);
+
+  useEffect(() => {
+    if (!hydrated || storagePersistenceRequested.current || !navigator.storage?.persist) return;
+    storagePersistenceRequested.current = true;
+    void navigator.storage.persist().catch(() => false);
+  }, [hydrated]);
 
   const saveNow = useCallback(async () => {
     const stamped: GalaxyState = { ...stateRef.current, savedAt: Date.now() };

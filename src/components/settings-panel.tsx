@@ -54,6 +54,12 @@ const TABS: { id: Tab; label: string; icon: IconName; group: string; keywords: s
   { id: "about", label: "About & FAQ", icon: "info", group: "System", keywords: "version credits discord faq help shortcuts" },
 ];
 
+const BACKUP_LOCAL_KEYS = new Set([
+  "omen_tasks_v1", "omen_tasks_v1_backup", "galaxy_vfs_v1", "galaxy_webterm_history_v1",
+  "omen_plugins_v1", "omen_first_party_plugins_v1", "omen_recent_apps_v1",
+]);
+const isBackupLocalKey = (key: string) => BACKUP_LOCAL_KEYS.has(key) || /^omen_workspace_v1_(notes|tasks|clock|calculator|json|markdown|diff)(?:_backup)?$/.test(key);
+
 const STYLE_CARDS: Array<{
   id: DesktopStyle;
   name: string;
@@ -249,7 +255,16 @@ export function SettingsPanel({ initialTab = "style" }: { initialTab?: string })
   };
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify({ format: "galaxy-lumen-v11", version: 11, exportedAt: new Date().toISOString(), state }, null, 2)], { type: "application/json" });
+    const localData: Record<string, string> = {};
+    try {
+      for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (!key || !isBackupLocalKey(key)) continue;
+        const value = localStorage.getItem(key);
+        if (value !== null) localData[key] = value;
+      }
+    } catch { setStatus("Some browser-only app data could not be read for this backup."); }
+    const blob = new Blob([JSON.stringify({ format: "galaxy-lumen-v12", version: 12, exportedAt: new Date().toISOString(), state, localData }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -268,8 +283,15 @@ export function SettingsPanel({ initialTab = "style" }: { initialTab?: string })
       if (!incoming || typeof incoming !== "object" || (!("theme" in incoming) && !("bookmarks" in incoming) && !("appearance" in incoming))) {
         throw new Error();
       }
+      const localEntries = parsed.localData && typeof parsed.localData === "object" && !Array.isArray(parsed.localData)
+        ? Object.entries(parsed.localData as Record<string, unknown>).filter((entry): entry is [string, string] => isBackupLocalKey(entry[0]) && typeof entry[1] === "string")
+        : [];
+      const totalBytes = localEntries.reduce((total, [, value]) => total + value.length, 0);
+      if (localEntries.some(([, value]) => value.length > 5_000_000) || totalBytes > 20_000_000) throw new Error("Backup app data is too large.");
+      for (const [key, value] of localEntries) localStorage.setItem(key, value);
       update((s) => ({ ...s, ...incoming, savedAt: Date.now() }), { force: true });
-      setStatus("Backup restored and synced!");
+      const restoredItems = localEntries.length;
+      setStatus(`Backup restored and synced${restoredItems ? ` · ${restoredItems} local app data records restored` : ""}.`);
       notify("Backup restored!");
     } catch {
       setStatus("That file isn't a valid Galaxy × Lumen backup.");
@@ -731,15 +753,16 @@ export function SettingsPanel({ initialTab = "style" }: { initialTab?: string })
                 <p className="eyebrow">Persistence</p>
                 <h1>Backup &amp; Data</h1>
                 <section className="settings-group">
+                  <p className="page-subtitle" style={{ fontSize: 12 }}>Omen saves your preferences, favorites, menu setup and visit-independent app state under this browser profile. Workspace documents and sandbox files auto-save on this device; exported backups include those local records too. External websites keep data in their own accounts, and uploaded media blobs remain in this browser’s IndexedDB.</p>
                   <div className="settings-row">
-                    <div><h3>Sync Status</h3><p>Saved synchronously to localStorage + backup copy, synced across windows, and persisted to PostgreSQL with <code>savedAt</code> conflict protection.</p></div>
+                    <div><h3>Sync Status</h3><p>Preferences save to a local primary + recovery copy and sync to your Omen visitor profile when the database is available. Local-only workspace files stay on this device until you export them.</p></div>
                     <div className="settings-controls">
                       <span className={`sync-badge ${syncStatus}`}><span />{syncStatus === "saved" ? "Saved" : syncStatus === "syncing" ? "Saving…" : "Local"}</span>
                       <button type="button" className="btn" onClick={async () => { await saveNow(); notify("Saved to database!"); }}><Icon name="save" size={13} /> Save Now</button>
                     </div>
                   </div>
                   <div className="settings-row">
-                    <div><h3>Export Backup</h3><p>Download all settings, plugins, custom names, Lux profile, apps &amp; bookmarks as JSON.</p></div>
+                    <div><h3>Export All App Data</h3><p>Download settings plus local notes, tasks, sandbox files, terminal history, plugin settings, recent apps &amp; bookmarks. Uploaded media blobs stay in this browser and are not included.</p></div>
                     <button type="button" className="btn primary" onClick={exportData}><Icon name="download" size={14} /> Export JSON</button>
                   </div>
                   <div className="settings-row">
