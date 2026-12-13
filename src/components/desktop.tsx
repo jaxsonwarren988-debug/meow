@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { internalAppUrl, safeResource } from "@/lib/connections";
 import { searchUrl } from "@/lib/data";
 import { DAY_NAMES, DEFAULT_LUX_PROFILE } from "@/lib/lumen";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/preferences";
 import { STORE_APPS } from "@/lib/app-store";
 import { evaluateExpressionText } from "@/lib/safe-math";
+import { getStartupModeServerSnapshot, isSafeMode, subscribeStartupMode } from "@/lib/startup-mode.js";
 import { countNodes, loadVfs, subscribeVfs } from "@/lib/virtual-fs";
 import { useGalaxy } from "./galaxy-provider";
 import { LuxAvatar, LuxName } from "./lux-avatar";
@@ -50,8 +52,8 @@ interface WindowState extends Bounds {
   title: string;
   url: string;
   directUrl: string;
-  icon: string;
   glyph: IconName;
+  glyphColor?: string;
   z: number;
   workspace: number;
   minimized: boolean;
@@ -133,32 +135,24 @@ const AMBIENT_TRACKS = [
 
 const appById = (apps: AppItem[], id: string) => apps.find((a) => a.id === id);
 
-function AppGlyph({ app, size = 22, squircle = false }: { app: Pick<AppItem, "icon" | "glyph" | "glyphColor" | "name">; size?: number; squircle?: boolean }) {
-  if (app.icon) {
-    if (squircle) {
-      return (
-        <span className="mac-icon-tile" style={{ width: size, height: size, background: `linear-gradient(145deg, color-mix(in srgb, ${app.glyphColor || "#60a5fa"} 35%, #1e293b), #0b1020)` }}>
-          <img src={app.icon} alt="" style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62), objectFit: "contain" }} draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} />
-        </span>
-      );
-    }
-    return <img src={app.icon} alt="" style={{ width: size, height: size, objectFit: "contain", borderRadius: 6 }} draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} />;
-  }
+function AppGlyph({ app, size = 22, squircle = false }: { app: Pick<AppItem, "glyph" | "glyphColor">; size?: number; squircle?: boolean }) {
+  const color = app.glyphColor || "#86efac";
   const box = squircle ? size : size + 8;
   return (
     <span
-      className={squircle ? "mac-icon-tile" : "vector-app-badge"}
+      className={squircle ? "mac-icon-tile app-icon-unified" : "vector-app-badge app-icon-unified"}
       style={{
         width: box,
         height: box,
         background: squircle
-          ? `linear-gradient(145deg, color-mix(in srgb, ${app.glyphColor || "#86efac"} 42%, #1e293b), #0b1020)`
-          : `color-mix(in srgb, ${app.glyphColor || "#86efac"} 20%, rgba(15,23,42,0.8))`,
-        borderColor: `color-mix(in srgb, ${app.glyphColor || "#86efac"} 44%, transparent)`,
-        color: app.glyphColor || "#86efac",
+          ? `linear-gradient(145deg, color-mix(in srgb, ${color} 26%, #263247), #101724)`
+          : `color-mix(in srgb, ${color} 14%, rgba(15,23,42,0.88))`,
+        borderColor: `color-mix(in srgb, ${color} 40%, transparent)`,
+        color,
       }}
+      aria-hidden="true"
     >
-      <Icon name={app.glyph} size={Math.round(box * 0.52)} />
+      <Icon name={app.glyph} size={Math.round(box * (squircle ? 0.48 : 0.52))} />
     </span>
   );
 }
@@ -295,7 +289,7 @@ function AppFrame({ win, active, dragging, onFocusWindow, onRetry }: { win: Wind
       />
       {!loaded && (
         <div className="frame-loading">
-          {win.icon ? <img src={win.icon} alt="" /> : <Icon name={win.glyph} size={28} />}
+          <AppGlyph app={win} size={20} />
           <span>{slow ? `${win.title} is taking longer than expected.` : `Loading ${win.title}…`}</span>
           {slow ? (
             <div style={{ display: "flex", gap: 8 }}>
@@ -315,7 +309,15 @@ function evalMiniMath(raw: string): string {
 }
 
 export function Desktop() {
+  const router = useRouter();
   const { state, hydrated, syncStatus, update, toggleColorScheme, addCustomApp, removeCustomApp, uninstallStoreApp, renameApp, setWindowActivity, notify, logLaunch } = useGalaxy();
+  const safeMode = useSyncExternalStore(subscribeStartupMode, isSafeMode, getStartupModeServerSnapshot);
+
+  useEffect(() => {
+    if (safeMode) document.documentElement.dataset.safeMode = "on";
+    else delete document.documentElement.dataset.safeMode;
+    return () => { delete document.documentElement.dataset.safeMode; };
+  }, [safeMode]);
 
   const layout = state.desktopLayout || DEFAULT_DESKTOP_LAYOUT;
   const plugins = layout.plugins || DEFAULT_PLUGINS;
@@ -326,8 +328,8 @@ export function Desktop() {
   const isMac = desktopStyle === "macos";
   const isLumen = desktopStyle === "lumen";
 
-  const hasApplet = useCallback((id: AppletId) => plugins.enabledApplets.includes(id), [plugins.enabledApplets]);
-  const hasExt = useCallback((id: ExtensionId) => plugins.enabledExtensions.includes(id), [plugins.enabledExtensions]);
+  const hasApplet = useCallback((id: AppletId) => !safeMode && plugins.enabledApplets.includes(id), [plugins.enabledApplets, safeMode]);
+  const hasExt = useCallback((id: ExtensionId) => !safeMode && plugins.enabledExtensions.includes(id), [plugins.enabledExtensions, safeMode]);
 
   const panelPos = isMac ? "bottom" : (plugins.panelPosition || "bottom");
   const panelH = plugins.panelHeight || 44;
@@ -409,7 +411,7 @@ export function Desktop() {
   // Functional visual extensions: Night Light, High Contrast, Glass Sheen, Reduce Motion
   useEffect(() => {
     const root = document.documentElement;
-    const exts = plugins.enabledExtensions;
+    const exts = safeMode ? [] : plugins.enabledExtensions;
     root.dataset.nightLight = exts.includes("ext-night-light") ? "1" : "0";
     root.dataset.contrast = exts.includes("ext-high-contrast") ? "more" : "";
     root.dataset.sheen = exts.includes("ext-glass-sheen") ? "1" : "0";
@@ -417,7 +419,7 @@ export function Desktop() {
       update((s) => ({ ...s, appearance: { ...s.appearance, animations: false } }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plugins.enabledExtensions]);
+  }, [plugins.enabledExtensions, safeMode]);
 
   // Resolve last played game title for Lumen Right Sidebar
   const lastGameId = state.recentGames?.[0] || "";
@@ -611,8 +613,8 @@ export function Desktop() {
         title: app.name,
         url,
         directUrl: raw,
-        icon: app.icon,
         glyph: app.glyph,
+        glyphColor: app.glyphColor,
         x, y, w, h,
         z: ++zIndex.current,
         workspace,
@@ -900,7 +902,7 @@ export function Desktop() {
   const extraOpenDockApps = windows.map((w) => appById(allApps, w.appId)).filter((a): a is AppItem => Boolean(a && !pinnedDockApps.some((p) => p.id === a.id)));
   const uniqueExtraDock = [...new Map(extraOpenDockApps.map((a) => [a.id, a])).values()];
   const fullDock = [...pinnedDockApps, ...uniqueExtraDock];
-  const hasAnyApplets = plugins.enabledApplets.length > 0;
+  const hasAnyApplets = !safeMode && plugins.enabledApplets.length > 0;
   const menuLabel = plugins.menuLabel ?? "Menu";
   const menuBadge = (plugins.menuBadge || "").trim() || "✦";
   const osName = (plugins.osName || "").trim() || "Galaxy × Lumen";
@@ -942,10 +944,11 @@ export function Desktop() {
       className={`desktop os-shell mint-desktop style-${desktopStyle} ${dragging ? "is-dragging" : ""} ${editMode ? "is-editing" : ""} ${hasExt("ext-dim-inactive") ? "ext-dim" : ""} ${hasExt("ext-drag-opacity") ? "ext-drag-fade" : ""} ${hasExt("ext-center-titles") ? "ext-center-titles" : ""} ${hasExt("ext-compact-titlebar") ? "ext-compact-bar" : ""} ${hasExt("ext-spring-windows") ? "ext-spring" : ""}`}
       onContextMenu={(e) => { if (e.target === e.currentTarget) contextAt(e); }}
     >
+      {safeMode && <div className="safe-mode-banner" role="status"><Icon name="shield" size={14} /> Safe Mode · visual effects and optional extensions are disabled <a href="/os">Restart normally</a></div>}
       <audio ref={audioRef} src={AMBIENT_TRACKS[audioIdx].src} loop preload="none" />
 
       {/* Omen Aurora FX spice layer */}
-      {plugins.activeSpices?.includes("omen-aurora-glow") && !plugins.turboMode && (
+      {!safeMode && plugins.activeSpices?.includes("omen-aurora-glow") && !plugins.turboMode && (
         <div className="omen-aurora-fx" aria-hidden="true"><i /><i /><i /></div>
       )}
 
@@ -1230,7 +1233,7 @@ export function Desktop() {
           >
             <div className="window-bar" onPointerDown={(e) => beginWin(e, win, "move")} onDoubleClick={() => maximizeWindow(win.id)}>
               <div className="window-title">
-                {win.icon ? <img src={win.icon} alt="" /> : <Icon name={win.glyph} size={13} />}
+                <AppGlyph app={win} size={10} />
                 <span>{liveTitle}</span>
               </div>
               <div className="window-controls">
@@ -1353,7 +1356,7 @@ export function Desktop() {
                 const liveTitle = appById(allApps, win.appId)?.name || win.title;
                 return (
                   <button key={win.id} type="button" className={`panel-win-btn ${active === win.id && !win.minimized ? "active" : ""} ${win.minimized ? "minimized" : ""}`} onClick={() => { if (active === win.id && !win.minimized) minimizeWindow(win.id); else focus(win.id); }}>
-                    {win.icon ? <img src={win.icon} alt="" width={14} height={14} /> : <Icon name={win.glyph} size={13} />}
+                    <AppGlyph app={win} size={12} />
                     <span>{liveTitle}</span>
                   </button>
                 );
@@ -1652,6 +1655,7 @@ export function Desktop() {
           <div className="quick-foot">
             <button type="button" className="btn" onClick={() => openById("plugins")}>Plugins</button>
             <button type="button" className="btn" onClick={() => openById("wallpapers")}>Wallpapers</button>
+            <button type="button" className="btn" onClick={() => router.push("/")}><Icon name="power" size={13} /> Startup menu</button>
           </div>
         </section>
       )}

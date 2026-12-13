@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { DEFAULT_STATE } from "@/lib/data";
 import type { AppOverride, Bookmark, CustomApp, GalaxyState } from "@/lib/types";
@@ -15,9 +16,11 @@ import { GITHUB_SPICES, sanitizeUserCss } from "@/lib/plugins";
 import { repairLegacyWorkers } from "@/lib/connections";
 import { saveBootWallpaperHint } from "@/lib/local-media";
 import { getWallpaper } from "@/lib/wallpapers";
+import { getStartupModeServerSnapshot, isSafeMode, subscribeStartupMode } from "@/lib/startup-mode.js";
 import { Icon } from "./icons";
-import { WallpaperStage } from "./wallpaper-stage";
 import { CuteCursorLayer } from "./cute-cursor-layer";
+
+const WallpaperStage = dynamic(() => import("./wallpaper-stage").then((module) => module.WallpaperStage), { ssr: false, loading: () => null });
 
 type StatePatch = Partial<GalaxyState> | ((state: GalaxyState) => GalaxyState);
 
@@ -138,6 +141,7 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [hydrated, setHydrated] = useState(false);
   const [embedded, setEmbedded] = useState(false);
+  const safeModeRoute = useSyncExternalStore(subscribeStartupMode, isSafeMode, getStartupModeServerSnapshot);
   const [syncStatus, setSyncStatus] = useState<"syncing" | "saved" | "local">("saved");
   const [toast, setToast] = useState("");
   const [winActivity, setWinActivity] = useState({ hasOpen: false, hasMaximized: false });
@@ -158,6 +162,10 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
     setToast(message);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 3200);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
   const persist = useCallback(async (explicitState?: GalaxyState, force = false) => {
@@ -582,7 +590,7 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
 
   return (
     <GalaxyContext.Provider value={value}>
-      <WallpaperStage
+      {pathname !== "/" && !safeModeRoute && <WallpaperStage
         preferences={state.wallpaper}
         background={state.background}
         embedded={embedded}
@@ -592,11 +600,11 @@ export function GalaxyProvider({ children }: { children: ReactNode }) {
           Boolean(plugins?.pauseOnMaximized && winActivity.hasMaximized) ||
           Boolean(plugins?.pauseOnAnyWindow && winActivity.hasOpen)
         }
-      />
+      />}
       <CuteCursorLayer pack={state.appearance.cursorPack || "system"} reducedMotion={!state.appearance.animations || Boolean(plugins?.turboMode)} />
       <div id="main-content" tabIndex={-1}>{children}</div>
       <div className={`galaxy-toast ${toast ? "show" : ""}`} role="status" aria-live="polite">
-        <Icon name="check" size={16} />
+        <Icon name="info" size={16} />
         <span>{toast}</span>
       </div>
     </GalaxyContext.Provider>

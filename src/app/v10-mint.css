@@ -5,7 +5,7 @@
 
 /* Instant pre-hydration last wallpaper before React mounts */
 html{font-size:calc(14px * var(--font-scale, 1))}
-body{background-color:#070a14;background-image:var(--boot-wp, none);background-size:cover;background-position:center;background-attachment:fixed}
+body{background-color:#070a14;background-image:none}
 
 /* Font customization & fast native system font */
 :root[data-font="system"]{--font-body:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--font-heading:system-ui,-apple-system,sans-serif;--font-display:system-ui,-apple-system,sans-serif}

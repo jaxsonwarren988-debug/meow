@@ -11,7 +11,7 @@ import {
   type Wallpaper,
 } from "@/lib/wallpapers";
 import type { ParticleMode, WallpaperPreferences } from "@/lib/preferences";
-import { DEFAULT_DESKTOP_LAYOUT } from "@/lib/preferences";
+import { DEFAULT_DESKTOP_LAYOUT, DEFAULT_WALLPAPER } from "@/lib/preferences";
 import { DEFAULT_PLUGINS } from "@/lib/plugins";
 import { LUMEN_GRADIENTS } from "@/lib/lumen";
 import {
@@ -103,11 +103,9 @@ function DesktopHutCard({
           alt={item.name}
           loading="lazy"
           decoding="async"
-          onError={(e) => {
-            if (e.currentTarget.src !== item.thumb && item.thumb) e.currentTarget.src = item.thumb;
-            else e.currentTarget.src = "/wallpapers/midnight-thumb.webp";
-          }}
+          onError={(e) => { e.currentTarget.hidden = true; e.currentTarget.parentElement?.classList.add("is-missing"); }}
         />
+        <span className="wp-missing-label" role="status">Preview unavailable · original artwork could not be loaded</span>
         {hovered && previewVidSrc && (
           <video
             className="wp-hover-vid"
@@ -171,7 +169,7 @@ function UploadedMediaCard({
 
   return (
     <article className={`wp-tile ${applied ? "is-active" : ""}`}>
-      <div className="wp-thumb" onClick={onApply} role="button" tabIndex={0} aria-label={`Apply ${item.name}`} onKeyDown={(e) => { if (e.key === "Enter") onApply(); }}>
+      <div className="wp-thumb" onClick={onApply} role="button" tabIndex={0} aria-label={`Apply ${item.name}`} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onApply(); } }}>
         {url && item.kind === "video" ? (
           <video className="wp-hover-vid" src={url} muted loop autoPlay playsInline preload="metadata" />
         ) : url ? (
@@ -266,6 +264,10 @@ export function WallpaperStudio() {
 
   const set = (patch: Partial<WallpaperPreferences>) =>
     update((s) => ({ ...s, wallpaper: { ...s.wallpaper, ...patch } }));
+  const restoreDefaultWallpaper = () => {
+    update((s) => ({ ...s, background: "/wallpapers/aurora-preview.webp", wallpaper: { ...s.wallpaper, ...DEFAULT_WALLPAPER } }));
+    notify("Default wallpaper restored. Other appearance settings and saved data are unchanged.");
+  };
 
   const refreshUploads = useCallback(async () => {
     try {
@@ -615,6 +617,7 @@ export function WallpaperStudio() {
           </p>
         </div>
         <div className="wp-head-actions">
+          <button type="button" className="btn" onClick={restoreDefaultWallpaper} aria-label="Restore default wallpaper"><Icon name="rotateCcw" size={14} /> Default wallpaper</button>
           <label className="btn upload-label">
             <Icon name="upload" size={14} /> {uploading ? "Saving…" : "Add Live Image / Video"}
             <input
@@ -955,8 +958,9 @@ export function WallpaperStudio() {
               const applied = prefs.id === w.id;
               return (
                 <article key={w.id} className={`wp-tile ${applied ? "is-active" : ""}`}>
-                  <div className="wp-thumb" onClick={() => setCuratedPreview(w)} role="button" tabIndex={0} aria-label={`Preview ${w.name}`} onKeyDown={(e) => { if (e.key === "Enter") setCuratedPreview(w); }}>
-                    <img src={w.thumb} alt={w.name} loading="lazy" decoding="async" />
+                  <div className="wp-thumb" style={{ background: `radial-gradient(ellipse at 25% 20%, ${w.color}88, transparent 60%), linear-gradient(145deg, ${w.color}33, #0a101b 75%)` }} onClick={() => setCuratedPreview(w)} role="button" tabIndex={0} aria-label={`Preview ${w.name}`} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCuratedPreview(w); } }}>
+                    <img src={w.thumb} alt={w.name} loading="lazy" decoding="async" onError={(e) => { e.currentTarget.hidden = true; e.currentTarget.parentElement?.classList.add("is-missing"); }} />
+                    <span className="wp-missing-label" role="status">Wallpaper preview unavailable · color fallback</span>
                     <span className={`wp-tag ${w.live ? "live" : ""}`}>{w.video ? "● 4K VIDEO" : "1080p STILL"}</span>
                     {applied && <span className="wp-tag active">Active</span>}
                   </div>
@@ -1144,12 +1148,13 @@ export function WallpaperStudio() {
       {curatedPreview && (
         <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setCuratedPreview(null); }}>
           <div className="modal-card wp-modal" role="dialog" aria-modal="true" aria-label={curatedPreview.name}>
-            <div className="wp-modal-media">
+            <div className="wp-modal-media" style={{ position: "relative", background: `radial-gradient(ellipse at 25% 20%, ${curatedPreview.color}88, transparent 60%), linear-gradient(145deg, ${curatedPreview.color}33, #0a101b 75%)` }}>
               {curatedPreview.video1080 ? (
-                <video src={curatedPreview.video1080} poster={curatedPreview.preview} autoPlay loop muted playsInline controls />
+                <video src={curatedPreview.video1080} poster={curatedPreview.preview} autoPlay loop muted playsInline controls onError={(e) => { e.currentTarget.hidden = true; e.currentTarget.parentElement?.classList.add("is-missing"); }} />
               ) : (
-                <img src={curatedPreview.preview} alt={curatedPreview.name} />
+                <img src={curatedPreview.preview} alt={curatedPreview.name} onError={(e) => { e.currentTarget.hidden = true; e.currentTarget.parentElement?.classList.add("is-missing"); }} />
               )}
+              <span className="wp-missing-label" role="status">Preview unavailable · color fallback</span>
             </div>
             <div className="wp-modal-body">
               <div>

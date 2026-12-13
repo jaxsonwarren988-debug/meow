@@ -49,3 +49,7 @@ html{color-scheme:dark}body{position:relative;isolation:isolate;background:#090d
 .store-origin{display:block!important;max-width:100%;margin-top:3px;color:var(--color-text-subtle)!important;font-size:8px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .store-save-button.saved{color:#ffe28a;border-color:#ffe28a44}
 .store-sort{flex:none;width:auto;min-height:34px;font-size:10px}
+
+/* Keep the live wallpaper above the body paint and below every interactive surface. */
+.wallpaper-stage{z-index:0}
+#main-content{position:relative;z-index:1;min-height:100dvh}
