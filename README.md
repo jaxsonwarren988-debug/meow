@@ -37,7 +37,7 @@ See [`docs/plugin-api.md`](docs/plugin-api.md). The versioned manifests live in 
 
 ## Rust/WASM Text Diff
 
-The Rust crate is [`rust/text-diff`](rust/text-diff). The app's dedicated worker fetches `/wasm/text_diff.wasm` only when the user compares text. Source includes a raw C ABI, bounded LCS diff, and Rust unit tests. Build prerequisites and commands are documented in [`rust/text-diff/README.md`](rust/text-diff/README.md):
+The Rust crate is [`rust/text-diff`](rust/text-diff). The app's dedicated JavaScript worker fetches `/wasm/text_diff.wasm` on the first comparison, then reuses the worker and its compiled WASM exports for later comparisons during that Text Diff session. Source includes a raw C ABI, bounded LCS diff, and Rust unit tests. Build prerequisites and commands are documented in [`rust/text-diff/README.md`](rust/text-diff/README.md):
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -56,6 +56,7 @@ The build copies a compiled binary to `public/wasm/text_diff.wasm`. This checkou
 ```bash
 npm exec tsc -- --noEmit --pretty false
 npm run lint
+npm run test:text-diff
 node --test tests/*.test.mjs
 npm run build
 npm run build:wasm # requires Rust/Cargo and wasm32 target

@@ -1,5 +1,5 @@
-import { Landing } from "@/components/landing";
+import { StartupMenu } from "@/components/startup-menu.jsx";
 
 export default function HomePage() {
-  return <Landing />;
+  return <StartupMenu />;
 }

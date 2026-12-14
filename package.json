@@ -8,6 +8,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "build:wasm": "bash scripts/build-text-diff-wasm.sh",
+    "test:text-diff": "node --test tests/text-diff.test.mjs",
     "test:rust": "cargo test --manifest-path rust/text-diff/Cargo.toml"
   },
   "dependencies": {

@@ -15,6 +15,16 @@ interface Particle {
 
 const DESKTOPHUT_HOST_RE = /^https:\/\/(?:www\.|media\.)?desktophut\.com\//i;
 
+function wallpaperFallback(color: string | undefined, key: string): string {
+  if (color && /^#[0-9a-f]{6}$/i.test(color)) {
+    return `radial-gradient(ellipse at 28% 22%, ${color}88, transparent 56%), linear-gradient(145deg, ${color}33, #0a101b 74%)`;
+  }
+  let hash = 0;
+  for (let index = 0; index < key.length; index++) hash = (hash * 31 + key.charCodeAt(index)) | 0;
+  const hue = Math.abs(hash) % 360;
+  return `radial-gradient(ellipse at 28% 22%, hsl(${hue} 48% 34% / .6), transparent 56%), linear-gradient(145deg, hsl(${hue} 36% 20%), #0a101b 74%)`;
+}
+
 /** Route DesktopHut URLs through our strict allowlist proxy so inline playback + Range requests always succeed. */
 export function toStreamableMediaUrl(raw: string): string {
   if (!raw) return "";
@@ -178,6 +188,7 @@ export function WallpaperStage({
   playbackRate = 1,
   disablePan = false,
   forcePause = false,
+  suspend = false,
 }: {
   preferences: WallpaperPreferences;
   background: string;
@@ -185,6 +196,7 @@ export function WallpaperStage({
   playbackRate?: number;
   disablePan?: boolean;
   forcePause?: boolean;
+  suspend?: boolean;
 }) {
   const selected = getWallpaper(preferences.id);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -197,6 +209,7 @@ export function WallpaperStage({
   const [localVideo, setLocalVideo] = useState({ key: "", url: "" });
   const [localImage, setLocalImage] = useState({ key: "", url: "" });
   const [cachedImage, setCachedImage] = useState({ key: "", url: "" });
+  const [failedImage, setFailedImage] = useState("");
 
   const rawVideo = preferences.customVideo || "";
   const rawFallback = preferences.fallbackVideo || "";
@@ -212,13 +225,9 @@ export function WallpaperStage({
         ? selected?.poster
         : selected?.preview) || selected?.poster || background || "/wallpapers/aurora-preview.webp";
 
-  const resolvedImage = useMemo(() => {
-    if (targetImage.startsWith("local-image:")) {
-      return localImage.key === targetImage ? localImage.url : "/wallpapers/aurora-preview.webp";
-    }
-    if (cachedImage.key === targetImage) return cachedImage.url;
-    return toStreamableMediaUrl(targetImage);
-  }, [cachedImage, localImage, targetImage]);
+  const resolvedImage = targetImage.startsWith("local-image:")
+    ? localImage.key === targetImage ? localImage.url : ""
+    : cachedImage.key === targetImage ? cachedImage.url : toStreamableMediaUrl(targetImage);
 
   const use4kVideo = preferences.quality === "4k" || (preferences.quality === "auto" && prefers4k);
   const builtInMp4 = use4kVideo ? selected?.video : selected?.video1080 || selected?.video;
@@ -248,30 +257,42 @@ export function WallpaperStage({
   }
 
   // Live wallpaper motion is strictly controlled by preferences.motion (not killed when UI window transitions are off!)
-  const shouldPlay = preferences.motion && !tabHidden && !lowBattery && !forcePause && !embedded;
-  const mountVideo = preferences.motion && !embedded && Boolean(videoSource) && preferences.id !== "custom" && preferences.id !== "custom-image" && preferences.id !== "remote";
+  const shouldPlay = preferences.motion && !tabHidden && !lowBattery && !forcePause && !suspend && !embedded;
+  const mountVideo = preferences.motion && !suspend && !embedded && Boolean(videoSource) && preferences.id !== "custom" && preferences.id !== "custom-image" && preferences.id !== "remote";
+  const imageUnavailable = !resolvedImage || failedImage === targetImage;
+  const fallbackStyle = { background: wallpaperFallback(selected?.color, targetImage || preferences.id) };
 
   // Resolve IndexedDB personal image / animated GIF / animated WebP upload
   useEffect(() => {
-    if (embedded || !targetImage.startsWith("local-image:")) return;
+    if (embedded || suspend || !targetImage.startsWith("local-image:")) return;
     let disposed = false;
     let url = "";
     getLocalMedia(targetImage.slice(12))
       .then((file) => {
-        if (!file || disposed) return;
+        if (disposed) return;
+        if (!file) {
+          setFailedImage(targetImage);
+          window.dispatchEvent(new CustomEvent("galaxy-media-error", { detail: "Saved wallpaper is unavailable; showing its distinct fallback color." }));
+          return;
+        }
         url = URL.createObjectURL(file.blob);
         setLocalImage({ key: targetImage, url });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!disposed) {
+          setFailedImage(targetImage);
+          window.dispatchEvent(new CustomEvent("galaxy-media-error", { detail: "Saved wallpaper could not be opened; showing its distinct fallback color." }));
+        }
+      });
     return () => {
       disposed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [targetImage, embedded]);
+  }, [targetImage, embedded, suspend]);
 
   // Resolve IndexedDB personal video upload
   useEffect(() => {
-    if (embedded || !rawVideo.startsWith("local-video:")) return;
+    if (embedded || suspend || !rawVideo.startsWith("local-video:")) return;
     let disposed = false;
     let url = "";
     getLocalMedia(rawVideo.slice(12))
@@ -285,11 +306,11 @@ export function WallpaperStage({
       disposed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [rawVideo, embedded]);
+  }, [rawVideo, embedded, suspend]);
 
   // Resolve IndexedDB cached remote still photo
   useEffect(() => {
-    if (embedded || !targetImage || !/^https:\/\//.test(targetImage) || DESKTOPHUT_HOST_RE.test(targetImage)) return;
+    if (embedded || suspend || !targetImage || !/^https:\/\//.test(targetImage) || DESKTOPHUT_HOST_RE.test(targetImage)) return;
     let disposed = false;
     let blobUrl = "";
     getCachedWallpaper(targetImage)
@@ -303,11 +324,11 @@ export function WallpaperStage({
       disposed = true;
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [targetImage, embedded]);
+  }, [targetImage, embedded, suspend]);
 
   // Detect codec, viewport size, visibility & optional low-battery pause
   useEffect(() => {
-    if (embedded) return;
+    if (embedded || suspend) return;
     let battery: BatteryState | undefined;
     let disposed = false;
     const connection = (navigator as Navigator & { connection?: ConnectionState }).connection;
@@ -358,7 +379,7 @@ export function WallpaperStage({
       battery?.removeEventListener("chargingchange", evaluate);
       battery?.removeEventListener("levelchange", evaluate);
     };
-  }, [embedded, preferences.pauseOnBattery]);
+  }, [embedded, suspend, preferences.pauseOnBattery]);
 
   // Keep video actively playing & apply playbackRate; resume on first user click if browser blocked autoplay
   useEffect(() => {
@@ -399,7 +420,7 @@ export function WallpaperStage({
     return `saturate(${sat.toFixed(3)}) contrast(${con.toFixed(3)}) brightness(${bri.toFixed(3)})`;
   }, [preferences.hdrBoost, preferences.vivid]);
 
-  if (embedded) return null;
+  if (embedded || suspend) return null;
 
   let activeParticle: Exclude<ParticleMode, "auto" | "none"> | null = null;
   if (preferences.effects && shouldPlay) {
@@ -429,8 +450,11 @@ export function WallpaperStage({
           className={`wallpaper-art ${shouldPlay && !disablePan ? "wallpaper-gradient-drift" : ""}`}
           style={{ background: preferences.gradientCss, ...(hdrFilter ? { filter: hdrFilter } : {}) }}
         />
+      ) : imageUnavailable ? (
+        <div className="wallpaper-art wallpaper-art-fallback" style={fallbackStyle} role="img" aria-label={`${selected?.name || preferences.remoteLabel || "Wallpaper"} preview unavailable; showing a distinct color fallback`} />
       ) : (
         <img
+          key={targetImage}
           className={`wallpaper-art ${enablePan ? "wallpaper-pan" : ""}`}
           src={resolvedImage}
           style={hdrFilter ? { filter: hdrFilter } : undefined}
@@ -438,10 +462,11 @@ export function WallpaperStage({
           fetchPriority="high"
           decoding="async"
           draggable={false}
-          onError={(e) => {
-            if (!e.currentTarget.src.endsWith("/wallpapers/aurora-preview.webp")) {
-              e.currentTarget.src = "/wallpapers/aurora-preview.webp";
-            }
+          onError={() => {
+            setFailedImage(targetImage);
+            window.dispatchEvent(new CustomEvent("galaxy-media-error", {
+              detail: `${selected?.name || preferences.remoteLabel || "Wallpaper"} is unavailable; showing its color fallback.`,
+            }));
           }}
         />
       )}
