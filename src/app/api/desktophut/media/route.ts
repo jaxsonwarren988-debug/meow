@@ -70,6 +70,9 @@ async function handle(request: NextRequest) {
       "Content-Disposition": "inline",
       "Accept-Ranges": "bytes",
       "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+      // Every wallpaper shares this path and differs only by ?url=, so the CDN cache key
+      // must include the query string. Without this, the first cached image is served for all.
+      "Netlify-Vary": "query=url",
       "X-Content-Type-Options": "nosniff",
     });
 

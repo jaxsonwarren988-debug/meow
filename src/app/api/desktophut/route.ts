@@ -185,7 +185,7 @@ export async function GET(request: NextRequest) {
         sourceUrl: targetUrl,
         categories: DESKTOPHUT_CATEGORIES.map(({ id, label }) => ({ id, label })),
       },
-      { headers: { "Cache-Control": "public, max-age=180" } }
+      { headers: { "Cache-Control": "public, max-age=180", "Netlify-Vary": "query" } }
     );
   }
 
@@ -209,7 +209,7 @@ export async function GET(request: NextRequest) {
         sourceUrl: targetUrl,
         categories: DESKTOPHUT_CATEGORIES.map(({ id, label }) => ({ id, label })),
       },
-      { headers: { "Cache-Control": "public, max-age=180" } }
+      { headers: { "Cache-Control": "public, max-age=180", "Netlify-Vary": "query" } }
     );
   } catch {
     const fb = (fallbackData as DesktopHutItem[]).filter((item) => {
