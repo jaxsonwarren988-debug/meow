@@ -277,7 +277,7 @@ function MarkdownApp() {
   </Shell>;
 }
 
-interface DiffResponse { ok: boolean; mode: "rust-wasm" | "javascript-fallback"; output?: string; added?: number; removed?: number; error?: string }
+interface DiffResponse { ok: boolean; mode: "rust-wasm" | "javascript-fallback"; output?: string; added?: number; removed?: number; error?: string; fallbackReason?: string; requestId?: number }
 function DiffApp() {
   const [left, setLeft] = useState("Omen\nA browser desktop\nLocal-first data");
   const [right, setRight] = useState("Omen\nA polished browser desktop\nLocal-first data\nRust-powered diff when built");
@@ -285,17 +285,35 @@ function DiffApp() {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState("");
   const workerRef = useRef<Worker | null>(null);
+  const requestIdRef = useRef(0);
   useEffect(() => () => workerRef.current?.terminate(), []);
   const compare = () => {
-    workerRef.current?.terminate();
-    setBusy(true); setResult(null);
+    const requestId = ++requestIdRef.current;
+    setBusy(true);
+    setResult(null);
     try {
-      const worker = new Worker(new URL("./text-diff.worker.ts", import.meta.url), { type: "module" });
-      workerRef.current = worker;
-      worker.onmessage = (event: MessageEvent<DiffResponse>) => { setResult(event.data); setBusy(false); worker.terminate(); workerRef.current = null; };
-      worker.onerror = () => { setResult({ ok: false, mode: "javascript-fallback", error: "The comparison worker could not start. Try again or reduce the input size." }); setBusy(false); worker.terminate(); workerRef.current = null; };
-      worker.postMessage({ left, right });
-    } catch { setResult({ ok: false, mode: "javascript-fallback", error: "Workers are unavailable in this browser context." }); setBusy(false); }
+      let worker = workerRef.current;
+      if (!worker) {
+        const newWorker = new Worker(new URL("./text-diff.worker.js", import.meta.url), { type: "module" });
+        worker = newWorker;
+        workerRef.current = newWorker;
+        newWorker.onmessage = (event: MessageEvent<DiffResponse>) => {
+          if (event.data.requestId !== requestIdRef.current) return;
+          setResult(event.data);
+          setBusy(false);
+        };
+        newWorker.onerror = () => {
+          setResult({ ok: false, mode: "javascript-fallback", error: "The comparison worker stopped unexpectedly. Retry or reduce the input size." });
+          setBusy(false);
+          newWorker.terminate();
+          workerRef.current = null;
+        };
+      }
+      worker.postMessage({ requestId, left, right });
+    } catch {
+      setResult({ ok: false, mode: "javascript-fallback", error: "Workers are unavailable in this browser context." });
+      setBusy(false);
+    }
   };
   const loadFiles = async (files: FileList | null) => {
     if (!files || files.length < 2) { setPicked("Select two text files to compare."); return; }
@@ -309,7 +327,7 @@ function DiffApp() {
   return <Shell active="diff" title="Text Diff Lab" subtitle="Compare local text in a worker. Rust/WASM is used when the compiled module is available; the active engine is shown in results.">
     <div className="ws-diff-toolbar"><label className="btn ws-file-pick">Choose two text files<input type="file" multiple accept=".txt,.md,.json,.csv,.log,.diff,text/*,application/json" onChange={(e) => void loadFiles(e.target.files)} aria-label="Choose two text files"/></label><span className="ws-muted">Files are read locally and never uploaded.</span></div>{picked && <p className="ws-muted" role="status">{picked}</p>}
     <div className="ws-diff-editors"><label className="ws-card ws-diff-pane"><span>Original text</span><textarea className="ws-code-area" value={left} onChange={(e) => setLeft(e.target.value)} aria-label="Original text"/></label><label className="ws-card ws-diff-pane"><span>Updated text</span><textarea className="ws-code-area" value={right} onChange={(e) => setRight(e.target.value)} aria-label="Updated text"/></label></div><div className="ws-diff-actions"><button className="btn primary" disabled={busy} onClick={compare}>{busy ? "Comparing…" : "Compare text"}</button>{result?.ok && <><button className="btn" onClick={() => void copy()}>Copy diff</button><button className="btn" onClick={exportDiff}>Export .txt</button></>}</div>
-    {result && <section className="ws-card ws-diff-result" aria-live="polite">{result.ok ? <><div className="ws-diff-summary"><strong>{result.added} additions</strong><strong>{result.removed} removals</strong><span className="ws-engine-label">{result.mode === "rust-wasm" ? "Rust / WASM" : "JavaScript fallback · Rust module not built"}</span></div><pre className="ws-diff-output">{result.output?.split("\n").map((line, i) => <span key={i} className={line.startsWith("+") && !line.startsWith("+++") ? "addition" : line.startsWith("-") && !line.startsWith("---") ? "removal" : "context"}>{line}{"\n"}</span>)}</pre></> : <p className="ws-error">{result.error}</p>}</section>}
+    {result && <section className="ws-card ws-diff-result" aria-live="polite">{result.ok ? <><div className="ws-diff-summary"><strong>{result.added} additions</strong><strong>{result.removed} removals</strong><span className="ws-engine-label">{result.mode === "rust-wasm" ? "Rust / WASM" : "JavaScript fallback · Rust / WASM unavailable"}</span></div>{result.fallbackReason && result.mode === "javascript-fallback" && <p className="ws-muted" role="status">Rust / WASM unavailable: {result.fallbackReason}</p>}<pre className="ws-diff-output">{result.output?.split("\n").map((line, i) => <span key={i} className={line.startsWith("+") && !line.startsWith("+++") ? "addition" : line.startsWith("-") && !line.startsWith("---") ? "removal" : "context"}>{line}{"\n"}</span>)}</pre></> : <p className="ws-error">{result.error}</p>}</section>}
   </Shell>;
 }
 
