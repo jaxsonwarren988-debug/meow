@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   const key = city.toLowerCase();
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) {
-    return NextResponse.json(hit.data, { headers: { "Cache-Control": "public, max-age=300" } });
+    return NextResponse.json(hit.data, { headers: { "Cache-Control": "public, max-age=300", "Netlify-Vary": "query" } });
   }
 
   try {
@@ -103,7 +103,7 @@ export async function GET(request: NextRequest) {
 
     if (cache.size > 60) cache.clear();
     cache.set(key, { data: payload, expiresAt: Date.now() + 300_000 });
-    return NextResponse.json(payload, { headers: { "Cache-Control": "public, max-age=300" } });
+    return NextResponse.json(payload, { headers: { "Cache-Control": "public, max-age=300", "Netlify-Vary": "query" } });
   } catch {
     return NextResponse.json({ error: "Weather service is temporarily unavailable." }, { status: 502 });
   }

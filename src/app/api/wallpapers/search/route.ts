@@ -453,6 +453,6 @@ export async function GET(request: NextRequest) {
       fallbackUsed,
       configuredProviders,
     },
-    { headers: { "Cache-Control": "public, max-age=120" } }
+    { headers: { "Cache-Control": "public, max-age=120", "Netlify-Vary": "query" } }
   );
 }
